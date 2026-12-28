@@ -267,9 +267,12 @@ function matches(a::BioSequence, b::BioSequence)
     min(length(a), length(b)) - mismatches(a, b)
 end
 
-_n_gaps(s::BioSequence) = count_symbol(s, gap(eltype(Alphabet(s))))
+_n_gaps(s::BioSequence) = count_naive(isgap, s)
+_n_gaps(s::FourBitSeq) = count_symbol(s, gap(eltype(s)))
+_n_gaps(s::BioSequence{AminoAcidAlphabet}) = count_symbol(s, AA_Gap)
 
-# Other overloads
+# For identical alphabets, XOR only tests whether each pair of codes differs.
+# The meaning of the individual bit patterns does not matter.
 function mismatches_inner(a::SeqOrView{A}, b::SeqOrView{A}) where {A <: NucleicAcidAlphabet{2}}
     length(a) == length(b) || depwarn_lengths()
     tail = (ch1, ch2, rm) -> begin

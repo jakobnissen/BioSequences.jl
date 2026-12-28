@@ -25,7 +25,6 @@ const OwnedSeq{A} = Union{LongSequence{A}, ResizableSeq{A}}
 const OffsetSeq{A} = Union{LongSubSeq{A}, ResizableSeq{A}}
 const FixedSeq{A} = Union{LongSequence{A}, LongSubSeq{A}}
 const SeqOrView{A} = Union{LongSequence{A}, OffsetSeq{A}}
-const NucleicSeqOrView = SeqOrView{<:NucleicAcidAlphabet}
 
 const LENGTH_MASK = (UInt64(1) << 58) - 1
 @inline function pack_length(len::Integer, off::Integer)
@@ -45,7 +44,7 @@ Base.empty(::LongSubSeq{A}) where A = LongSequence{A}()
 Base.copy(x::SeqOrView) = copyto!(similar(x), x)
 
 Base.@propagate_inbounds function LongSubSeq{A}(seq::SeqOrView{B}, part::AbstractUnitRange{<:Integer}) where {A, B}
-    compatible = A <: NucleicAcidAlphabet && B <: NucleicAcidAlphabet &&
+    compatible = A <: StandardNucleotideAlphabet && B <: StandardNucleotideAlphabet &&
         bits_per_symbol(A()) == bits_per_symbol(B())
     if A !== B && !compatible
         throw(ArgumentError("incompatible view alphabet"))

@@ -58,23 +58,23 @@ end
 end
 
 
-@inline function complement_bitpar(x::Unsigned, ::T) where {T<:NucleicAcidAlphabet{2}}
+@inline function complement_bitpar(x::Unsigned, ::T) where {T<:TwoBitNucleotideAlphabet}
     return ~x
 end
 
-@inline function complement_bitpar(x::Unsigned, ::T) where {T<:NucleicAcidAlphabet{4}}
+@inline function complement_bitpar(x::Unsigned, ::T) where {T<:FourBitNucleotideAlphabet}
     return (
         ((x & repeatpattern(typeof(x), 0x11)) << 3) | ((x & repeatpattern(typeof(x), 0x88)) >> 3) |
         ((x & repeatpattern(typeof(x), 0x22)) << 1) | ((x & repeatpattern(typeof(x), 0x44)) >> 1)
     )
 end
 
-@inline function gc_bitcount(x::Unsigned, ::NucleicAcidAlphabet{2})
+@inline function gc_bitcount(x::Unsigned, ::TwoBitNucleotideAlphabet)
     msk = repeatpattern(typeof(x), 0x55)
     return count_ones((x ⊻ (x >>> 1)) & msk)
 end
 
-@inline function gc_bitcount(x::Unsigned, ::NucleicAcidAlphabet{4})
+@inline function gc_bitcount(x::Unsigned, ::FourBitNucleotideAlphabet)
     a =  x
     c = x >> 1
     g = x >> 2
@@ -83,7 +83,7 @@ end
     return count_ones(gc & repeatpattern(typeof(x), 0x11))
 end
 
-@inline function ambiguous_bitcount(x::UInt64, ::T) where {T<:NucleicAcidAlphabet{4}}
+@inline function ambiguous_bitcount(x::UInt64, ::T) where {T<:FourBitNucleotideAlphabet}
     return count_nonzero_nibbles(enumerate_nibbles(x) & 0xEEEEEEEEEEEEEEEE)
 end
 
@@ -116,7 +116,7 @@ function count_encoding(chunk::T, encoding::T, b::BitsPerSymbol{B}) where {T <: 
     return count_ones(u)
 end
 
-@inline function certain_bitcount(x::UInt64, ::T) where {T<:NucleicAcidAlphabet{4}}
+@inline function certain_bitcount(x::UInt64, ::T) where {T<:FourBitNucleotideAlphabet}
     x = enumerate_nibbles(x)
     x = x ⊻ 0x1111111111111111
     return count_0000_nibbles(x)

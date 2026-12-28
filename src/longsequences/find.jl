@@ -1,5 +1,5 @@
 # Zeros out all nibbles except the ones with 4bit A,C,G or T
-@inline function iscertain_kernel(::NucleicAcidAlphabet{4}, x::UInt64)
+@inline function iscertain_kernel(::FourBitNucleotideAlphabet, x::UInt64)
     x = enumerate_nibbles(x)
     y = (x & 0x4444444444444444) >> 2
     y |= (x & 0x2222222222222222) >> 1
@@ -18,12 +18,12 @@ end
     return y | z
 end
 
-function _findnext(::typeof(iscertain), seq::SeqOrView{<:Union{<:NucleicAcidAlphabet{4}, AminoAcidAlphabet}}, i::Int)
+function _findnext(::typeof(iscertain), seq::SeqOrView{<:Union{FourBitNucleotideAlphabet, AminoAcidAlphabet}}, i::Int)
     f = @inline u -> iscertain_kernel(Alphabet(seq), u)
     return _findnext_nonzero(f, seq, i)
 end
 
-function _findprev(::typeof(iscertain), seq::SeqOrView{<:Union{<:NucleicAcidAlphabet{4}, AminoAcidAlphabet}}, i::Int)
+function _findprev(::typeof(iscertain), seq::SeqOrView{<:Union{FourBitNucleotideAlphabet, AminoAcidAlphabet}}, i::Int)
     f = @inline u -> iscertain_kernel(Alphabet(seq), u)
     return _findprev_nonzero(f, seq, i)
 end
@@ -54,7 +54,7 @@ end
 end
 
 # Zeros out all nibbles encoding 4bit A,C,G or T
-@inline function uncertain_kernel(::NucleicAcidAlphabet{4}, x::UInt64)
+@inline function uncertain_kernel(::FourBitNucleotideAlphabet, x::UInt64)
     return enumerate_nibbles(x) ⊻ 0x1111111111111111
 end
 
@@ -71,7 +71,7 @@ end
 
 function _findnext(
         ::ComposedFunction{typeof(!), typeof(iscertain)},
-        seq::SeqOrView{<:Union{<:NucleicAcidAlphabet{4}, AminoAcidAlphabet}},
+        seq::SeqOrView{<:Union{FourBitNucleotideAlphabet, AminoAcidAlphabet}},
         i::Int,
     )
     f = @inline u -> uncertain_kernel(Alphabet(seq), u)
@@ -80,7 +80,7 @@ end
 
 function _findprev(
         ::ComposedFunction{typeof(!), typeof(iscertain)},
-        seq::SeqOrView{<:Union{<:NucleicAcidAlphabet{4}, AminoAcidAlphabet}},
+        seq::SeqOrView{<:Union{FourBitNucleotideAlphabet, AminoAcidAlphabet}},
         i::Int,
     )
     f = @inline u -> uncertain_kernel(Alphabet(seq), u)
@@ -88,7 +88,7 @@ function _findprev(
 end
 
 # Zeros out A, C, G, T or Gap
-@inline function ambiguous_kernel(A::NucleicAcidAlphabet{4}, x::UInt64)
+@inline function ambiguous_kernel(A::FourBitNucleotideAlphabet, x::UInt64)
     # The y part makes every nibble 0xF, unless it's 0 to begin with
     y = x | (x >>> 2)
     y |= y >>> 1
@@ -102,18 +102,18 @@ end
     return simd_lt_byte(sub_byte(x, 0x16), 0x04)
 end
 
-function _findnext(::typeof(isambiguous), seq::SeqOrView{<:Union{<:NucleicAcidAlphabet{4}, AminoAcidAlphabet}}, i::Int)
+function _findnext(::typeof(isambiguous), seq::SeqOrView{<:Union{FourBitNucleotideAlphabet, AminoAcidAlphabet}}, i::Int)
     f = @inline u -> ambiguous_kernel(Alphabet(seq), u)
     return _findnext_nonzero(f, seq, i)
 end
 
-function _findprev(::typeof(isambiguous), seq::SeqOrView{<:Union{<:NucleicAcidAlphabet{4}, AminoAcidAlphabet}}, i::Int)
+function _findprev(::typeof(isambiguous), seq::SeqOrView{<:Union{FourBitNucleotideAlphabet, AminoAcidAlphabet}}, i::Int)
     f = @inline u -> ambiguous_kernel(Alphabet(seq), u)
     return _findprev_nonzero(f, seq, i)
 end
 
 # Zeros out all except A, C, G, T and Gap
-@inline function unambiguous_kernel(::NucleicAcidAlphabet{4}, x::UInt64)
+@inline function unambiguous_kernel(::FourBitNucleotideAlphabet, x::UInt64)
     y = enumerate_nibbles(x)
     y = (y >>> 1) | (y >>> 2)
     y &= 0x1111111111111111
@@ -127,7 +127,7 @@ end
 
 function _findnext(
         ::ComposedFunction{typeof(!), typeof(isambiguous)},
-        seq::SeqOrView{<:Union{<:NucleicAcidAlphabet{4}, AminoAcidAlphabet}},
+        seq::SeqOrView{<:Union{FourBitNucleotideAlphabet, AminoAcidAlphabet}},
         i::Int,
     )
     f = @inline u -> unambiguous_kernel(Alphabet(seq), u)
@@ -136,7 +136,7 @@ end
 
 function _findprev(
         ::ComposedFunction{typeof(!), typeof(isambiguous)},
-        seq::SeqOrView{<:Union{<:NucleicAcidAlphabet{4}, AminoAcidAlphabet}},
+        seq::SeqOrView{<:Union{FourBitNucleotideAlphabet, AminoAcidAlphabet}},
         i::Int,
     )
     f = @inline u -> unambiguous_kernel(Alphabet(seq), u)

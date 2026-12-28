@@ -40,10 +40,11 @@ function Base.copyto!(dst::SeqOrView{A}, doff::Integer,
     return _copyto!(dst, doff, src, soff, N)
 end
 
-function Base.copyto!(dst::SeqOrView{<:NucleicAcidAlphabet{B}}, doff::Integer,
-                      src::SeqOrView{<:NucleicAcidAlphabet{B}}, soff::Integer,
-                      N::Integer) where B
-    return _copyto!(dst, doff, src, soff, N)
+for A in (TwoBitNucleotideAlphabet, FourBitNucleotideAlphabet)
+    @eval function Base.copyto!(dst::SeqOrView{<:$A}, doff::Integer,
+                                src::SeqOrView{<:$A}, soff::Integer, N::Integer)
+        return _copyto!(dst, doff, src, soff, N)
+    end
 end
 
 function _copyto!(dst::SeqOrView{A}, doff::Integer,

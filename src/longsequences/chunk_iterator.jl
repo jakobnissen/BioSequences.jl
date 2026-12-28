@@ -100,9 +100,6 @@ function iter_chunks(seq::OffsetSeq)::Tuple{SubSeqChunks, Tuple{UInt64, UInt8}}
     (it, start)
 end
 
-const TwoBitNucleotideAlphabet = Union{DNAAlphabet{2}, RNAAlphabet{2}}
-const StandardNucleotideAlphabet = Union{TwoBitNucleotideAlphabet, DNAAlphabet{4}, RNAAlphabet{4}}
-
 # Read a pair of words in the common encoding. Only the built-in 2-bit
 # alphabets need expansion, so one input chunk then supplies both words.
 @inline function next_word_pair(::Alphabet, it, state)

@@ -180,7 +180,7 @@ function random_nucleotide_word(mask::UInt64)
     return ((nuc & mask) << 2) | (nuc & ~mask)
 end
 
-function Random.rand!(rng::AbstractRNG, seq::LongSequence{<:NucleicAcidAlphabet{4}})
+function Random.rand!(rng::AbstractRNG, seq::LongSequence{<:FourBitNucleotideAlphabet})
     data = seq.data
     rand!(rng, data)
     @inbounds for i in eachindex(data)

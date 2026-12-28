@@ -64,13 +64,14 @@ function (::Type{T})(seq::SeqOrView{A}) where {A, T <: OwnedSeq{A}}
     return copyto!(T(undef, length(seq)), seq)
 end
 
-function (::Type{T})(seq::SeqOrView{<:NucleicAcidAlphabet{N}}) where
-         {N, T <: OwnedSeq{<:NucleicAcidAlphabet{N}}}
-    return copyto!(T(undef, length(seq)), seq)
+for A in (TwoBitNucleotideAlphabet, FourBitNucleotideAlphabet)
+    @eval function (::Type{T})(seq::SeqOrView{<:$A}) where {T <: OwnedSeq{<:$A}}
+        return copyto!(T(undef, length(seq)), seq)
+    end
 end
 
-function (::Type{T})(seq::SeqOrView{<:NucleicAcidAlphabet{2}}) where
-         {T<:OwnedSeq{<:NucleicAcidAlphabet{4}}}
+function (::Type{T})(seq::SeqOrView{<:TwoBitNucleotideAlphabet}) where
+         {T<:OwnedSeq{<:FourBitNucleotideAlphabet}}
     res = T(undef, length(seq))
     v = res.data
     (it, (ch, rm)) = iter_chunks(seq)
@@ -92,8 +93,8 @@ function (::Type{T})(seq::SeqOrView{<:NucleicAcidAlphabet{2}}) where
     res
 end
 
-function (::Type{T})(seq::SeqOrView{<:NucleicAcidAlphabet{4}}) where
-         {T<:OwnedSeq{<:NucleicAcidAlphabet{2}}}
+function (::Type{T})(seq::SeqOrView{<:FourBitNucleotideAlphabet}) where
+         {T<:OwnedSeq{<:TwoBitNucleotideAlphabet}}
     # Throw an error if the sequence contains gaps or ambiguous nucleotides.
     if count(iscertain, seq) != length(seq)
         throw(EncodeError(Alphabet(T), first(Iterators.filter(!iscertain, seq))))

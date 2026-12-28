@@ -70,7 +70,7 @@ function ispalindromic(seq::BioSequence{<:NucleicAcidAlphabet})
 end
 
 # For two-bit alphabets, all odd-length sequences are not palindromic.
-function ispalindromic(seq::BioSequence{<:Union{DNAAlphabet{2}, RNAAlphabet{2}}})
+function ispalindromic(seq::TwoBitSeq)
     isodd(length(seq)) ? false : _ispalindromic(seq)
 end
 
@@ -96,7 +96,7 @@ function hasambiguity(seq::BioSequence)
     return false
 end
 # 2 Bit specialization:
-@inline hasambiguity(seq::BioSequence{<:NucleicAcidAlphabet{2}}) = false
+@inline hasambiguity(seq::TwoBitSeq) = false
 
 """
     iscanonical(seq::NucleotideSeq)

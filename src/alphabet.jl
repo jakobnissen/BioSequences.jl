@@ -166,8 +166,11 @@ end
 ## Nucleic acid alphabets
 
 """
-Alphabet of nucleic acids. Parameterized by the number of bits per symbol; by
-default, only `2`- or `4`-bit variants exist.
+    NucleicAcidAlphabet{N}
+
+Alphabet of nucleic acids with `N` bits per symbol. Subtypes with `N` equal
+to 2 or 4 inherit the corresponding `BitsPerSymbol` trait. Custom alphabets
+can choose their own symbols and encoding at either width.
 """
 abstract type NucleicAcidAlphabet{N} <: Alphabet end
 
@@ -188,6 +191,11 @@ RNA nucleotide alphabet.
 """
 struct RNAAlphabet{N} <: NucleicAcidAlphabet{N} end
 Base.eltype(::Type{<:RNAAlphabet}) = RNA
+
+# A custom nucleotide alphabet can use a different encoding at the same width.
+const TwoBitNucleotideAlphabet = Union{DNAAlphabet{2}, RNAAlphabet{2}}
+const FourBitNucleotideAlphabet = Union{DNAAlphabet{4}, RNAAlphabet{4}}
+const StandardNucleotideAlphabet = Union{TwoBitNucleotideAlphabet, FourBitNucleotideAlphabet}
 
 symbols(::DNAAlphabet{2}) = (DNA_A, DNA_C, DNA_G, DNA_T)
 symbols(::RNAAlphabet{2}) = (RNA_A, RNA_C, RNA_G, RNA_U)
@@ -291,11 +299,8 @@ struct AsciiAlphabet <: AlphabetCode end
 "Trait for alphabet using Unicode. See `AsciiAlphabet`"
 struct UnicodeAlphabet <: AlphabetCode end
 
-function codetype(::A) where {A <: Union{DNAAlphabet{2}, DNAAlphabet{4},
-                                         RNAAlphabet{2}, RNAAlphabet{4},
-                                         AminoAcidAlphabet}}
-    return AsciiAlphabet()
-end
+const KNOWN_ALPHABETS = Union{StandardNucleotideAlphabet, AminoAcidAlphabet}
+codetype(::KNOWN_ALPHABETS) = AsciiAlphabet()
 codetype(::Alphabet) = UnicodeAlphabet()
 
 """
@@ -399,5 +404,3 @@ function guess_alphabet(v::AbstractVector{UInt8})
     end
 end
 guess_alphabet(s::AbstractString) = guess_alphabet(codeunits(s))
-
-const KNOWN_ALPHABETS = Union{DNAAlphabet, RNAAlphabet, AminoAcidAlphabet}

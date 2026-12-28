@@ -175,7 +175,7 @@ end
 
 Complement the biological sequence `seq` in place.
 """
-function complement!(seq::LongSequence{A}) where {A<:NucleicAcidAlphabet}
+function complement!(seq::LongSequence{A}) where {A<:StandardNucleotideAlphabet}
     seqdata = seq.data
     @inbounds for i in 1:seq_data_len(seq)
         seqdata[i] = complement_bitpar(seqdata[i], Alphabet(seq))
@@ -183,7 +183,7 @@ function complement!(seq::LongSequence{A}) where {A<:NucleicAcidAlphabet}
     return seq
 end
 
-function complement!(s::OffsetSeq{A}) where {A <: NucleicAcidAlphabet}
+function complement!(s::OffsetSeq{A}) where {A <: StandardNucleotideAlphabet}
     bps = bits_per_symbol(A())
     bi = firstbitindex(s)
     i = 1
@@ -206,13 +206,13 @@ function complement!(s::OffsetSeq{A}) where {A <: NucleicAcidAlphabet}
     return s
 end
 
-function reverse_complement!(seq::LongSequence{<:NucleicAcidAlphabet})
+function reverse_complement!(seq::LongSequence{<:StandardNucleotideAlphabet})
     pred = x -> complement_bitpar(x, Alphabet(seq))
     reverse_data!(pred, seq.data, seq_data_len(seq) % UInt, BitsPerSymbol(seq))
     return zero_offset!(seq)
 end
 
-function reverse_complement(seq::LongSequence{<:NucleicAcidAlphabet})
+function reverse_complement(seq::LongSequence{<:StandardNucleotideAlphabet})
     cp = typeof(seq)(undef, unsigned(length(seq)))
     pred = x -> complement_bitpar(x, Alphabet(seq))
     reverse_data_copy!(pred, cp.data, seq.data, seq_data_len(seq) % UInt, BitsPerSymbol(seq))

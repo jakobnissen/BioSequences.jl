@@ -142,7 +142,7 @@ end
 # ---------
 
 """
-    majorityvote(seqs::AbstractVector{<:SeqOrView{A}}) where {A<:NucleicAcidAlphabet}
+    majorityvote(seqs::AbstractVector{<:SeqOrView{A}}) where {A<:StandardNucleotideAlphabet}
 
 Construct a sequence that is a consensus of a vector of sequences.
 
@@ -170,7 +170,7 @@ julia> majorityvote(seqs)
 MTCGAAARATCG
 ```
 """
-function majorityvote(seqs::AbstractVector{<:SeqOrView{A}}) where {A<:NucleicAcidAlphabet}
+function majorityvote(seqs::AbstractVector{<:SeqOrView{A}}) where {A<:StandardNucleotideAlphabet}
     mat = seqmatrix(UInt8, seqs, :site)
     nsites = size(mat, 2)
     nseqs = size(mat, 1)

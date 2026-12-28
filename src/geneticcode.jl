@@ -498,7 +498,7 @@ julia> translate((DNA_A, DNA_A, DNA_N)) == AA_X
 true
 ```
 """
-function translate(seq::SeqOrView{<:NucleicAcidAlphabet}; kwargs...)
+function translate(seq::SeqOrView{<:StandardNucleotideAlphabet}; kwargs...)
     n = translation_length(seq)
     n isa TranslationError && throw(n)
     dst = LongAA(undef, n)
@@ -547,7 +547,7 @@ julia> translate!(ResizableSeq(aa""), dna"AAAACWGCSWTARACADA")
 KTAJBX
 ```
 """
-function translate!(dst::SeqOrView{AminoAcidAlphabet}, seq::SeqOrView{<:NucleicAcidAlphabet}; kwargs...)
+function translate!(dst::SeqOrView{AminoAcidAlphabet}, seq::SeqOrView{<:StandardNucleotideAlphabet}; kwargs...)
     result = try_translate!(dst, seq; kwargs...)
     result isa TranslationError && throw(result)
     return result
@@ -575,7 +575,7 @@ julia> (err.translated, err.index, err.kind == BioSequences.GAP_IN_CODON)
 ```
 """
 function try_translate!(dst::SeqOrView{AminoAcidAlphabet},
-    seq::SeqOrView{<:NucleicAcidAlphabet}; kwargs...
+    seq::SeqOrView{<:StandardNucleotideAlphabet}; kwargs...
 )
     n = translation_length(seq)
     n isa TranslationError && return n
@@ -583,16 +583,16 @@ function try_translate!(dst::SeqOrView{AminoAcidAlphabet},
     return isnothing(err) ? dst : err
 end
 
-function translate_codons!(dst, seq::SeqOrView{<:NucleicAcidAlphabet{N}}, n;
+function translate_codons!(dst, seq::SeqOrView{<:StandardNucleotideAlphabet}, n;
     code::GeneticCode = standard_genetic_code,
     allow_ambiguous_aa::Bool = true
-) where {N}
+)
     fit_length!(dst, n)
     @inbounds for i in 1:n
         a = extract_encoded_element(seq, 3i-2)
         b = extract_encoded_element(seq, 3i-1)
         c = extract_encoded_element(seq, 3i)
-        if N == 2
+        if seq isa TwoBit
             aa = getindex_encoding(code, (a << 4) | (b << 2) | c)
         else
             aa = translate_codon(code, a, b, c, allow_ambiguous_aa, i)

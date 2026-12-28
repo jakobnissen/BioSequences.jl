@@ -218,6 +218,9 @@ See also: [`BioSequence`](@ref)
 """
 function encoded_setindex! end
 
+const TwoBitSeq = BioSequence{<:TwoBitNucleotideAlphabet}
+const FourBitSeq = BioSequence{<:FourBitNucleotideAlphabet}
+
 # Specific biosequences
 """
 An alias for `BioSequence{<:NucleicAcidAlphabet}`

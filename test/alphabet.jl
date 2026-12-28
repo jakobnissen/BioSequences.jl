@@ -244,3 +244,41 @@ end
         end
     end
 end
+
+# Both widths encode T as zero and include ambiguity and a gap.
+struct SparseDNA{N} <: NucleicAcidAlphabet{N} end
+Base.eltype(::Type{<:SparseDNA}) = DNA
+BioSequences.symbols(::SparseDNA) = (DNA_T, DNA_N, DNA_Gap, DNA_A)
+function BioSequences.tryencode(a::SparseDNA, x::DNA)
+    i = findfirst(==(x), symbols(a))
+    return isnothing(i) ? nothing : UInt(i - 1)
+end
+BioSequences.decode(a::SparseDNA, x::UInt) = symbols(a)[x + 1]
+
+@testset "Custom nucleotide encodings" begin
+    for N in (2, 4)
+        T = LongSequence{SparseDNA{N}}
+        seq = T(dna"TN-A")
+        @test collect(seq) == collect(dna"TN-A")
+        @test LongDNA{4}(seq) == dna"TN-A"
+        @test LongDNA{2}(T(dna"TA")) == dna"TA"
+        @test copyto!(LongDNA{N}("AA"), T(dna"TA")) == dna"TA"
+        @test_throws ArgumentError LongSubSeq{DNAAlphabet{N}}(seq)
+        @test_throws ArgumentError LongSubSeq{SparseDNA{N}}(dna"TA")
+        @test !applicable(translate, T(dna"TAA"))
+        @test !applicable(majorityvote, [seq])
+        for s in (seq, view(seq, :), ResizableSeq(seq))
+            @test hasambiguity(s)
+            @test findfirst(isambiguous, s) == 2
+            @test findlast(isgap, s) == 3
+            @test count(iscertain, s) == 2
+            @test count(isambiguous, s) == 1
+            @test count(isgap, s) == 1
+            @test count(isGC, s) == 0
+            @test collect(complement(s)) == collect(dna"AN-T")
+            @test collect(reverse_complement(s)) == collect(dna"T-NA")
+        end
+        @test ispalindromic(T(dna"N"))
+        @test collect(canonical(T(dna"TT"))) == collect(dna"AA")
+    end
+end

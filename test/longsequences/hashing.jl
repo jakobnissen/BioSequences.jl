@@ -105,6 +105,7 @@ BioSequences.decode(::CustomTwoBitAlphabet, x::UInt) = BioSequences.decode(DNAAl
     # T is encoded as zero. Expanding it as built-in 2-bit DNA would produce A.
     for n in (15, 32, 63, 96, 193)
         seq = LongSequence{CustomTwoBitAlphabet}(fill(DNA_T, n))
+        @test count(isgap, seq) == 0
         @test hash(seq) != hash(dna"A"^n)
         @test hash(seq) == hash(view(seq, :))
         @test_throws ArgumentError seq == dna"T"^n
