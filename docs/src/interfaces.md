@@ -106,6 +106,28 @@ julia> BioSequences.has_interface(BioSequence, Codon, [RNA_C, RNA_U, RNA_A], fal
 true
 ```
 
+## Equality, ordering and hashing
+
+Custom `BioSequence` types opt in to comparison by defining `Base.:(==)` and
+`Base.isless` for the types they support. By default, equality throws an
+`ArgumentError` and ordering throws a `MethodError`. Julia uses `==` for
+`isequal` by default.
+
+The default `hash(seq, seed::UInt)` hashes each symbol in turn. If you define
+equality across sequence types, ensure that equal sequences produce the same
+hash for every seed. For example, a custom type that compares equal to a
+`LongDNA{4}` can hash a conversion to `LongDNA{4}` with the supplied seed.
+
+`LongSequence`, `LongSubSeq` and `ResizableSeq` compare by content and share
+a word-based hash. They support comparisons within the same alphabet and
+across all built-in 2-bit and 4-bit DNA and RNA alphabets. Sequences use
+lexicographic order, with nucleotides ordered by their 4-bit codes. T and U
+compare equal in sequences even though the individual symbols differ.
+
+Avoid mixing incomparable sequences in a `Dict` or `Set`. A lookup may throw
+when a hash collision triggers an equality check. Hash values can change
+between Julia or package versions, including patch releases of BioSequences.
+
 ## Interface checking functions
 
 ```@docs

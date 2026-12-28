@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
 ## [4.0.0]
+* Custom `BioSequence` types must define `==` and `isless` to support comparison.
+  Comparing incompatible alphabets now throws, even for empty sequences.
 * Translation API has been upgrades:
     - Rename the translation keyword `allow_ambiguous_codons` to `allow_ambiguous_aa`.
     - Remove the `alternative_start` translation keyword.

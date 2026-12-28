@@ -76,15 +76,12 @@ end
     @test SimpleSeq("AUGC") != SimpleSeq("AUGCA")
     @test SimpleSeq("A") != SimpleSeq("U")
 
-    @test !isless(SimpleSeq("GAC"), SimpleSeq("CAC"))
-    @test isless(SimpleSeq("UG"), SimpleSeq("UGA"))
-    @test isless(SimpleSeq("AGCUUA"), SimpleSeq("AGCUUU"))
-
-    # This is particular for the RNA alphabet of SimpleSeq, not generic
-    for i in 1:5
-        seq1, seq2 = random_simple(20), random_simple(20)
-        @test isless(seq1, seq2) == isless(String(seq1), String(seq2))
-    end
+    @test_throws MethodError isless(SimpleSeq("GAC"), SimpleSeq("CAC"))
+    @test_throws ArgumentError SimpleSeq("AUG") == rna"AUG"
+    @test_throws ArgumentError isequal(rna"", SimpleSeq(""))
+    seq = SimpleSeq("ACGU")
+    seed = UInt(42)
+    @test hash(seq, seed) == foldl((h, x) -> hash(x, h), seq; init=seed)
 end
 
 @testset "Repetitive" begin

@@ -100,6 +100,38 @@ function iter_chunks(seq::OffsetSeq)::Tuple{SubSeqChunks, Tuple{UInt64, UInt8}}
     (it, start)
 end
 
+const TwoBitNucleotideAlphabet = Union{DNAAlphabet{2}, RNAAlphabet{2}}
+const StandardNucleotideAlphabet = Union{TwoBitNucleotideAlphabet, DNAAlphabet{4}, RNAAlphabet{4}}
+
+# Read a pair of words in the common encoding. Only the built-in 2-bit
+# alphabets need expansion, so one input chunk then supplies both words.
+@inline function next_word_pair(::Alphabet, it, state)
+    a, state = iter_inbounds(it, state)
+    b, state = iter_inbounds(it, state)
+    return a, b, state
+end
+
+@inline function next_word_pair(::TwoBitNucleotideAlphabet, it, state)
+    word, state = iter_inbounds(it, state)
+    return two_to_four_bits(word % UInt32), two_to_four_bits(UInt32(word >> 32)), state
+end
+
+@inline function last_word_pair(::Alphabet, it, state, word, bits)
+    tail = word & bitmask(bits)
+    if isodd(length(it))
+        a, _ = iter_inbounds(it, state)
+        return a, tail
+    end
+    return tail, zero(UInt64)
+end
+
+@inline function last_word_pair(::TwoBitNucleotideAlphabet, it, state, word, bits)
+    # Mask after expansion because zero padding expands to A.
+    a = two_to_four_bits(word % UInt32) & bitmask(2 * bits)
+    b = bits > 32 ? two_to_four_bits(UInt32(word >> 32)) & bitmask(2 * bits - 64) : zero(UInt64)
+    return a, b
+end
+
 struct PairedChunkIterator{A, B}
     a::A
     b::B

@@ -54,3 +54,59 @@
     @test hash(seq[50:250]) == hash(view(seq, 50:250))
     @test hash(seq[10:232]) == hash(view(seq, 10:232))
 end
+
+@testset "Equivalent sequence keys" begin
+    seed = UInt(123)
+    for n in (0:65..., 95, 96, 97, 127, 128, 129, 191, 192, 193, 513)
+        str = ("TAGCACG"^74)[1:n]
+        reference = LongDNA{4}(str)
+        expected = hash(reference, seed)
+        @test expected != hash(reference)
+        for T in (LongDNA{2}, LongDNA{4}, LongRNA{2}, LongRNA{4})
+            text = T <: LongRNA ? replace(str, 'T' => 'U') : str
+            parent = T("G" * text * "GGGG")
+            res = ResizableSeq(T("G" * text))
+            popfirst!(res)
+            for seq in (T(text), view(parent, 2:n+1), res)
+                @test isequal(seq, reference)
+                @test hash(seq, seed) === expected
+            end
+        end
+    end
+
+    keys = Dict{BioSequence, Int}(LongDNA{2}("TAG") => 1)
+    @test keys[view(rna"CUAGG", 2:4)] == 1
+    @test length(Set{BioSequence}((dna"TN-", ResizableSeq(rna"UN-")))) == 1
+    @test hash(dna"A") != hash(dna"A-")
+    @test hash(aa"ARN") == hash(view(aa"CARNC", 2:4))
+end
+
+@testset "Sequence comparisons" begin
+    @test LongRNA{2}("UAG") == dna"TAG"
+    @test cmp(LongRNA{2}("UAG"), dna"TAG") == 0
+    @test dna"G" < rna"U" < dna"N"
+    @test rna"U" < LongDNA{2}("TA")
+    @test dna"AC" != rna"AG"
+    @test aa"AR" < aa"ARA"
+    for (a, b) in ((dna"", aa""), (rna"A", aa"A"))
+        @test_throws ArgumentError a == b
+        @test_throws ArgumentError isequal(b, a)
+        @test !applicable(isless, a, b)
+        @test_throws MethodError a < b
+    end
+end
+
+struct CustomTwoBitAlphabet <: NucleicAcidAlphabet{2} end
+Base.eltype(::Type{CustomTwoBitAlphabet}) = DNA
+BioSequences.encode(::CustomTwoBitAlphabet, x::DNA) = BioSequences.encode(DNAAlphabet{2}(), x) ⊻ UInt(3)
+BioSequences.decode(::CustomTwoBitAlphabet, x::UInt) = BioSequences.decode(DNAAlphabet{2}(), x ⊻ UInt(3))
+
+@testset "Custom 2-bit alphabet" begin
+    # T is encoded as zero. Expanding it as built-in 2-bit DNA would produce A.
+    for n in (15, 32, 63, 96, 193)
+        seq = LongSequence{CustomTwoBitAlphabet}(fill(DNA_T, n))
+        @test hash(seq) != hash(dna"A"^n)
+        @test hash(seq) == hash(view(seq, :))
+        @test_throws ArgumentError seq == dna"T"^n
+    end
+end

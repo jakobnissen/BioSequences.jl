@@ -10,6 +10,7 @@ end
 function SimpleSeq(it)
     SimpleSeq(Unsafe(), [BioSequences.encode(Alphabet(SimpleSeq), convert(RNA, i)) for i in it])
 end
+Base.:(==)(a::SimpleSeq, b::SimpleSeq) = a.x == b.x
 Base.copy(x::SimpleSeq) = SimpleSeq(Unsafe(), copy(x.x))
 Base.length(x::SimpleSeq) = length(x.x)
 BioSequences.encoded_data_eltype(::Type{SimpleSeq}) = UInt

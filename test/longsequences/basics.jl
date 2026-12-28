@@ -348,6 +348,26 @@ end
 end
 
 @testset "Equality" begin
+    @testset "Mixed nucleotide encodings" begin
+        for n in (0, 1, 15, 16, 17, 31, 32, 33, 63, 64, 65, 257)
+            text = ("ATGCC"^52)[1:n]
+            a = view(LongDNA{2}("CCC" * text * "G"), 4:n+3)
+            for T in (LongRNA{2}, LongRNA{4})
+                parent = T("G" * replace(text, 'T' => 'U') * "C")
+                b = view(parent, 2:n+1)
+                @test a == b && b == a
+                @test a != parent
+                for i in unique((1, 16, 17, 32, 33, n))
+                    i in eachindex(b) || continue
+                    old = b[i]
+                    b[i] = old == RNA_A ? RNA_C : RNA_A
+                    @test a != b && b != a
+                    b[i] = old
+                end
+            end
+        end
+    end
+
     @testset "DNA" begin
         a = dna"ACTGN"
         b = dna"ACTGN"
