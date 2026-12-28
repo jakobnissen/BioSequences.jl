@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
 ## [4.0.0]
+* Delete `Base.convert` methods of types which has identity, such as sequence types.
+  Use constructors such as `LongDNA{4}(seq)` to explicitly create sequences.
 * Inner constructors that were not supposed to be public are how hidden.
 * `LongSequence` now has fixed length. Wrap existing sequences in
   `ResizableSeq(seq)` for length-changing operations, including `filter!`

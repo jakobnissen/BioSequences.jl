@@ -113,15 +113,16 @@ true
 
 ## Conversion of sequence types
 
-You can convert between sequence types if the sequences are compatible—that is,
-if the source sequence does not contain symbols that are unencodable by the
-destination type.
+Call a `LongSequence` or `ResizableSeq` constructor to create an independent sequence.
+The destination alphabet must be able to encode every symbol in the source.
+BioSequences does not define implicit conversions between sequence types.
+
 ```jldoctest
 julia> dna = dna"TTACGTAGACCG"
 12nt DNA Sequence:
 TTACGTAGACCG
 
-julia> dna2 = convert(LongDNA{2}, dna)
+julia> dna2 = LongDNA{2}(dna)
 12nt DNA Sequence:
 TTACGTAGACCG
 ```
@@ -129,7 +130,7 @@ TTACGTAGACCG
 DNA/RNA are special in that they can be converted to each other, despite containing distinct symbols.
 When doing so, `DNA_T` is converted to `RNA_U` and vice versa.
 ```jldoctest
-julia> convert(LongRNA{2}, dna"TAGCTAGG")
+julia> LongRNA{2}(dna"TAGCTAGG")
 8nt RNA Sequence:
 UAGCUAGG
 ```

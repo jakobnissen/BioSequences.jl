@@ -129,19 +129,26 @@ end
     end
 end
 
-@testset "Convert to same type" begin
-	function test_same_conversion(seq)
-		@test convert(typeof(seq), seq) === seq
-	end
-
-	test_same_conversion(random_dna(20))
-	test_same_conversion(random_rna(20))
-	test_same_conversion(random_aa(20))
+@testset "Sequence conversion preserves identity" begin
+    seq = dna"ACGT"
+    sequences = (seq, ResizableSeq(seq), view(seq, :), LongDNA{2}(seq), rna"ACGU")
+    for x in sequences
+        @test convert(typeof(x), x) === x
+        for y in sequences
+            typeof(x) === typeof(y) && continue
+            @test_throws MethodError convert(typeof(y), x)
+        end
+    end
+    packed = LongDNA{2}(seq)
+    @test_throws MethodError push!(LongDNA{4}[], packed)
+    mixed = [packed, seq]
+    @test mixed[1] === packed
+    @test mixed[2] === seq
 end
 
 @testset "Conversion between 2-bit and 4-bit encodings" begin
     function test_conversion(A1, A2, seq)
-        @test convert(LongSequence{A1}, LongSequence{A2}(seq)) == LongSequence{A1}(seq)
+        @test LongSequence{A1}(LongSequence{A2}(seq)) == LongSequence{A1}(seq)
     end
 
     test_conversion(DNAAlphabet{2}, DNAAlphabet{4}, "")
@@ -161,24 +168,13 @@ end
 
     # ambiguous nucleotides cannot be stored in 2-bit encoding
     EncodeError = BioSequences.EncodeError
-    @test_throws EncodeError convert(LongSequence{DNAAlphabet{2}}, dna"AN")
-    @test_throws EncodeError convert(LongSequence{RNAAlphabet{2}}, rna"AN")
-
-    # test promotion
-    a = LongSequence{DNAAlphabet{2}}("ATCG")
-    b = LongSequence{DNAAlphabet{4}}("ATCG")
-    c = LongSequence{RNAAlphabet{2}}("AUCG")
-    d = LongSequence{RNAAlphabet{4}}("AUCG")
-
-    @test typeof(promote(a, b)) == Tuple{LongSequence{DNAAlphabet{4}},LongSequence{DNAAlphabet{4}}}
-    @test typeof(promote(c, d)) == Tuple{LongSequence{RNAAlphabet{4}},LongSequence{RNAAlphabet{4}}}
-    @test_throws ErrorException typeof(promote(a, d))
-    @test_throws ErrorException typeof(promote(a, b, d))
+    @test_throws EncodeError LongDNA{2}(dna"AN")
+    @test_throws EncodeError LongRNA{2}(rna"AN")
 end
 
 @testset "Conversion between RNA and DNA" begin
-    @test convert(LongRNA{4}, LongDNA{4}("ACGTN")) == rna"ACGUN"
-    @test convert(LongDNA{4}, LongRNA{4}("ACGUN")) == dna"ACGTN"
+    @test LongRNA{4}(LongDNA{4}("ACGTN")) == rna"ACGUN"
+    @test LongDNA{4}(LongRNA{4}("ACGUN")) == dna"ACGTN"
 end
 
 @testset "Conversion to Matrices" begin
