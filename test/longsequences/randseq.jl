@@ -5,6 +5,11 @@
 global SEED = 0 # Do not change this
 struct MyAlphabet <: Alphabet end
 
+struct FixedDrawRNG <: AbstractRNG
+    draw::Float64
+end
+Random.rand(rng::FixedDrawRNG) = rng.draw
+
 @testset "Random LongSequences" begin
 function test_sampler(sampler, seed, elements, firstten, T)
     rng = StableRNG(seed)
@@ -67,15 +72,20 @@ end # SamplerUniform
     @test_throws ArgumentError SamplerWeighted{DNA}([DNA_A, DNA_C, DNA_G], [0.5, -0.001])
     @test_throws ArgumentError SamplerWeighted{DNA}([DNA_A, DNA_C, DNA_A], [1.1, -0.2])
 
-    # Weights always sum to one after instantiation
-    s = SamplerWeighted{DNA}([DNA_A, DNA_C, DNA_G, DNA_W], [0.03, 0.2, 0.7])
-    @test sum(s.probs) == 1.0
-    s = SamplerWeighted{DNA}([DNA_A], [])
-    @test sum(s.probs) == 1.0
-    s = SamplerWeighted{DNA}([DNA_A, DNA_C], [1.0])
-    @test sum(s.probs) == 1.0
-    s = SamplerWeighted{DNA}([DNA_A, DNA_C, DNA_G], [0.03, 0.20000001])
-    @test sum(s.probs) == 1.0
+    @test_throws ArgumentError SamplerWeighted(dna"AC", [NaN])
+    @test_throws ArgumentError SamplerWeighted(dna"ACG", [0.6, 0.5])
+
+    # Exact cutoffs belong to the next nonempty interval.
+    s = SamplerWeighted(dna"ACGT", [0.0, 0.25, 0.0])
+    @test rand(FixedDrawRNG(0.0), s) == DNA_C
+    @test rand(FixedDrawRNG(prevfloat(0.25)), s) == DNA_C
+    @test rand(FixedDrawRNG(0.25), s) == DNA_T
+    @test rand(FixedDrawRNG(prevfloat(1.0)), SamplerWeighted(dna"AC", [1.0])) == DNA_A
+    @test rand(FixedDrawRNG(0.0), SamplerWeighted(dna"A", [])) == DNA_A
+
+    # Sequential accumulation can round below one even with the remainder included.
+    s = SamplerWeighted(1:1028, fill(0.9 / 1027, 1027))
+    @test rand(FixedDrawRNG(prevfloat(1.0)), s) == 1028
 
     sampler = SamplerWeighted{DNA}([DNA_N, DNA_C, DNA_W, DNA_T], [0.1, 0.2, 0.3])
     firstten = DNA[DNA_C, DNA_N, DNA_T, DNA_T, DNA_T, DNA_N, DNA_W, DNA_C, DNA_W, DNA_N]
@@ -105,8 +115,8 @@ end # SamplerWeighted
     @test randseq(DNAAlphabet{2}(), SamplerUniform(rna"U"), 2) == LongSequence{DNAAlphabet{2}}(dna"TT")
 
     # Cannot make nonzero sequence with mismatching alphabets
-    @test_throws MethodError randseq(RNAAlphabet{4}(), SamplerUniform(aa"AV", 1))
-    @test_throws MethodError randseq(AminoAcidAlphabet(), SamplerUniform(dna"ACG", 10))
+    @test_throws MethodError randseq(RNAAlphabet{4}(), SamplerUniform(aa"AV"), 1)
+    @test_throws MethodError randseq(AminoAcidAlphabet(), SamplerUniform(dna"ACG"), 10)
 
     # A few samplings
     sampler = SamplerUniform(aa"TVVWYAEDK")
@@ -140,6 +150,26 @@ end # SamplerWeighted
     @test Set(seq) == Set([DNA_A, DNA_G, DNA_C])
 
 end # randseq Sampler
+
+@testset "Four-bit nucleotide generation" begin
+    # Pack each possible input nibble once, then check the output frequencies.
+    word = BioSequences.random_nucleotide_word(0xfedcba9876543210)
+    nibbles = [(word >> shift) & 0xf for shift in 0:4:60]
+    for base in (1, 2, 4, 8)
+        @test count(==(base), nibbles) == 4
+    end
+end
+
+@testset "Unaligned random fills" begin
+    for seq in (dna"N" ^ 40, rna"N" ^ 40)
+        original = copy(seq)
+        region = view(seq, 4:35)
+        @test rand!(StableRNG(SEED), region) === region
+        @test all(iscertain, region)
+        @test seq[1:3] == original[1:3]
+        @test seq[36:40] == original[36:40]
+    end
+end
 
 @testset "randseq" begin
     sampler = SamplerUniform(aa"ACDEFGHIKLMNPQRSTVWY")

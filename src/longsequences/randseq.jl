@@ -24,8 +24,8 @@ struct SamplerUniform{T} <: Sampler{T}
     elems::Vector{T}
 
     function SamplerUniform{T}(elems) where {T}
-        elemsvector = convert(Vector{T}, vec(collect(elems)))
-        if length(elemsvector) < 1
+        elemsvector = vec(collect(T, elems))
+        if isempty(elemsvector)
             throw(ArgumentError("elements collection must be non-empty"))
         end
         return new(elemsvector)
@@ -36,7 +36,10 @@ SamplerUniform(elems) = SamplerUniform{eltype(elems)}(elems)
 Base.eltype(::Type{SamplerUniform{T}}) where {T} = T
 Base.rand(rng::AbstractRNG, sp::SamplerUniform) = rand(rng, sp.elems)
 Base.rand(sp::SamplerUniform) = rand(default_rng(), sp.elems)
-const DefaultAASampler = SamplerUniform(aa"ACDEFGHIKLMNPQRSTVWY")
+
+const DEFAULT_DNA_SAMPLER = SamplerUniform(dna"ACGT")
+const DEFAULT_RNA_SAMPLER = SamplerUniform(rna"ACGU")
+const DEFAULT_AA_SAMPLER = SamplerUniform(aa"ACDEFGHIKLMNPQRSTVWY")
 
 """
     SamplerWeighted{T}
@@ -53,27 +56,23 @@ julia> sp = SamplerWeighted(rna"ACGUN", fill(0.2475, 4));
 """
 struct SamplerWeighted{T} <: Sampler{T}
     elems::Vector{T}
-    probs::Vector{Float64}
+    cumulative_probs::Vector{Float64}
 
     function SamplerWeighted{T}(elems, probs) where {T}
-        elemsvector = convert(Vector{T}, vec(collect(elems)))
-        probsvector = convert(Vector{Float64}, vec(collect(probs)))
-        if !isempty(probsvector)
-            probsum = sum(probsvector)
-            if probsum > 1.0
-                throw(ArgumentError("sum of probabilties cannot exceed 1.0"))
-            elseif minimum(probsvector) < 0.0
-                throw(ArgumentError("probabilities must be non-negative"))
-            end
-        else
-            probsum = 0.0
-        end
-        if length(elemsvector) != length(probsvector) + 1
+        elemsvector = vec(collect(T, elems))
+        thresholds = vec(collect(Float64, probs))
+        if length(elemsvector) != length(thresholds) + 1
             throw(ArgumentError("length of elems must be length of probs + 1"))
         end
-        # Even with float weirdness,  we can guarantee x + (1.0 - x) == 1.0,
-        # when 0 ≤ x ≤ 1, as there's no exponent, and it works like int addition
-        return new(elemsvector, push!(probsvector, 1.0 - probsum))
+        if !all(p -> 0.0 <= p <= 1.0, thresholds)
+            throw(ArgumentError("probabilities must be in [0, 1]"))
+        end
+        if sum(thresholds) > 1.0
+            throw(ArgumentError("sum of probabilities cannot exceed 1.0"))
+        end
+        # The last element gets the remaining probability without a rounded cutoff.
+        cumsum!(thresholds, thresholds)
+        return new(elemsvector, thresholds)
     end
 end
 
@@ -82,14 +81,10 @@ Base.eltype(::Type{SamplerWeighted{T}}) where {T} = T
 
 function Base.rand(rng::AbstractRNG, sp::SamplerWeighted)
     r = rand(rng)
-    j = 1
-    probs = sp.probs
-    @inbounds cumulative_prob = probs[j]
-    while cumulative_prob < r
-        j += 1
-        @inbounds cumulative_prob += probs[j]
+    for (i, threshold) in enumerate(sp.cumulative_probs)
+        r < threshold && return sp.elems[i]
     end
-    return @inbounds sp.elems[j]
+    return last(sp.elems)
 end
 Base.rand(sp::SamplerWeighted) = rand(default_rng(), sp)
 
@@ -107,14 +102,14 @@ randaaseq(len::Integer) = randaaseq(default_rng(), len)
     randseq([rng::AbstractRNG], A::Alphabet, len::Integer)
 
 Generate a `LongSequence{A}` of length `len` from the specified alphabet, drawn
-from the default distribution. User-defined alphabets should implement this
-method for random `LongSequence` generation.
+from the default distribution.
 
 For RNA and DNA alphabets, the default distribution is uniform across A, C, G,
 and T/U.
 For AminoAcidAlphabet, it is uniform across the 20 standard amino acids.
 For a user-defined alphabet `A`, the default is uniform across all elements of
-`symbols(A)`.
+`symbols(A)`. To customize this distribution, specialize
+`Random.rand!(rng::AbstractRNG, seq::LongSequence{A})`.
 
 # Examples
 ```
@@ -135,7 +130,7 @@ the given sampler.
 
 # Examples
 ```
-# Generate 1000-length RNA with 4% chance of N, 24% for A, C, G, or U
+# Generate length-50 RNA with 4% chance of N, 24% for A, C, G, or U
 julia> sp = SamplerWeighted(rna"ACGUN", fill(0.24, 4))
 julia> seq = randseq(RNAAlphabet{4}(), sp, 50)
 50nt RNA Sequence:
@@ -146,18 +141,23 @@ function randseq(rng::AbstractRNG, A::Alphabet, sp::Sampler, len::Integer)
     rand!(rng, LongSequence{typeof(A)}(undef, len), sp)
 end
 
-# The generic method dispatches to `iscomplete`, since then we don't need
-# to instantiate a sampler, and can use random bitpatterns
-Random.rand!(rng::AbstractRNG, seq::LongSequence{A}) where A = rand!(rng, iscomplete(A()), seq)
+function Random.rand!(rng::AbstractRNG, seq::LongSequence{A}) where {A}
+    if iscomplete(A())
+        # Every bit pattern encodes a valid symbol.
+        rand!(rng, seq.data)
+        return seq
+    end
+    return rand!(rng, seq, SamplerUniform{eltype(A())}(symbols(A())))
+end
 
 # Draw individual symbols for offset sequences to preserve neighboring bits.
 function Random.rand!(rng::AbstractRNG, seq::OffsetSeq)
     return rand!(rng, seq, SamplerUniform(symbols(Alphabet(seq))))
 end
 
-Random.rand!(rng::AbstractRNG, seq::OffsetSeq{AminoAcidAlphabet}) = rand!(rng, seq, DefaultAASampler)
-Random.rand!(rng::AbstractRNG, seq::OffsetSeq{<:DNAAlphabet}) = rand!(rng, seq, SamplerUniform(dna"ACGT"))
-Random.rand!(rng::AbstractRNG, seq::OffsetSeq{<:RNAAlphabet}) = rand!(rng, seq, SamplerUniform(rna"ACGU"))
+Random.rand!(rng::AbstractRNG, seq::OffsetSeq{AminoAcidAlphabet}) = rand!(rng, seq, DEFAULT_AA_SAMPLER)
+Random.rand!(rng::AbstractRNG, seq::OffsetSeq{<:DNAAlphabet}) = rand!(rng, seq, DEFAULT_DNA_SAMPLER)
+Random.rand!(rng::AbstractRNG, seq::OffsetSeq{<:RNAAlphabet}) = rand!(rng, seq, DEFAULT_RNA_SAMPLER)
 
 ####################### Implementations #######################################
 
@@ -170,39 +170,26 @@ function Random.rand!(rng::AbstractRNG, seq::SeqOrView, sp::Sampler)
     return seq
 end
 
-# 4-bit nucleotides's default distribution are equal among
-# the non-ambiguous ones
+# Start each nibble at A (0001). Independently shift its set bit by
+# zero or one position, then by zero or two. Each one-hot encoding
+# (0001, 0010, 0100, 1000) is therefore equally likely.
+function random_nucleotide_word(mask::UInt64)
+    nuc = 0x1111111111111111
+    nuc = ((nuc & mask) << 1) | (nuc & ~mask)
+    mask >>>= 1
+    return ((nuc & mask) << 2) | (nuc & ~mask)
+end
+
 function Random.rand!(rng::AbstractRNG, seq::LongSequence{<:NucleicAcidAlphabet{4}})
     data = seq.data
     rand!(rng, data)
     @inbounds for i in eachindex(data)
-        nuc = 0x1111111111111111
-        mask = data[i]
-        nuc = ((nuc & mask) << 1) | (nuc & ~mask)
-        mask >>>= 1
-        nuc = ((nuc & mask) << 2) | (nuc & ~mask)
-        data[i] = nuc
+        data[i] = random_nucleotide_word(data[i])
     end
     return seq
 end
 
-# Special AA implementation: Do not create the AA sampler, use the one
-# that's already included.
-Random.rand!(rng::AbstractRNG, seq::LongAA) = rand!(rng, seq, DefaultAASampler)
-
-# All bitpatterns are valid - we use built-in RNG on the data vector.
-function Random.rand!(rng::AbstractRNG, ::Val{true}, seq::LongSequence)
-    rand!(rng, seq.data)
-    seq
-end
-
-# Not all bitpatterns are valid - default to using a SamplerUniform
-function Random.rand!(rng::AbstractRNG, ::Val{false}, seq::LongSequence)
-    A = Alphabet(seq)
-    letters = symbols(A)
-    sampler = SamplerUniform{eltype(A)}(letters)
-    rand!(rng, seq, sampler)
-end
+Random.rand!(rng::AbstractRNG, seq::LongAA) = rand!(rng, seq, DEFAULT_AA_SAMPLER)
 
 ############################ Aliases for convenience ########################
 """
