@@ -33,12 +33,12 @@ function LongSequence{A}(::UndefInitializer, len::Integer) where {A<:Alphabet}
     if len < 0
         throw(ArgumentError("len must be non-negative"))
     end
-    return LongSequence{A}(RefVector{UInt64}(undef, seq_data_len(A, Int(len))), Int(len))
+    return new_longsequence(A, RefVector{UInt64}(undef, seq_data_len(A, Int(len))), Int(len))
 end
 
 function ResizableSeq{A}(::UndefInitializer, len::Integer) where {A <: Alphabet}
     packed = pack_length(len, 0)
-    return ResizableSeq{A}(RefVector{UInt64}(undef, seq_data_len(A, Int(len))), packed)
+    return new_resizableseq(A, RefVector{UInt64}(undef, seq_data_len(A, Int(len))), packed)
 end
 
 # Generic constructor

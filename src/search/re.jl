@@ -641,6 +641,10 @@ BioSequences.RE.RegexMatch{LongSequence{DNAAlphabet{4}}}(ACGACA, [1, 7, 2, 4, 4,
 struct RegexMatch{S}
     seq::S
     captured::Vector{Int}
+
+    global function new_regexmatch(seq::S, captured::Vector{Int}) where S
+        return new{S}(seq, captured)
+    end
 end
 
 """
@@ -704,7 +708,7 @@ function Base.match(re::Regex{T}, seq::BioSequences.BioSequence, start::Integer=
         push!(threads, (1, s))
         fill!(captured, 0)
         if runmatch!(threads, captured, re, seq)
-            return RegexMatch(seq, captured)
+            return new_regexmatch(seq, captured)
         end
         s += 1
         if s > lastindex(seq)
@@ -729,8 +733,7 @@ struct RegexMatchIterator{T,S}
     seq::S
     overlap::Bool
 
-    function RegexMatchIterator{T,S}(re::Regex{T}, seq::S, overlap::Bool) where {T,S}
-        checkeltype(re, seq)
+    global function new_regexmatchiterator(re::Regex{T}, seq::S, overlap::Bool) where {T,S}
         return new{T,S}(re, seq, overlap)
     end
 end
@@ -773,7 +776,7 @@ function advance!(threads, captured, s, re, seq, overlap)
                     push!(threads, (1, s))
                 end
             end
-            return RegexMatch(seq, copy(captured)), threads, captured, s
+            return new_regexmatch(seq, copy(captured)), threads, captured, s
         end
         if !isempty(seq)
             s += 1
@@ -789,7 +792,7 @@ end
 
 function Base.eachmatch(re::Regex{T}, seq::BioSequences.BioSequence, overlap::Bool = true) where {T}
     checkeltype(re, seq)
-    return RegexMatchIterator{T,typeof(seq)}(re, seq, overlap)
+    return new_regexmatchiterator(re, seq, overlap)
 end
 
 function Base.occursin(re::Regex{T}, seq::BioSequences.BioSequence) where {T}

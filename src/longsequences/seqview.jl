@@ -16,7 +16,9 @@ struct LongSubSeq{A <: Alphabet} <: BioSequence{A}
     data::RefVector{UInt64}
     len_offset::UInt64
 
-    LongSubSeq{A}(data::RefVector{UInt64}, packed::UInt64) where A = new{A}(data, packed)
+    global function new_longsubseq(::Type{A}, data::RefVector{UInt64}, packed::UInt64) where A
+        return new{A}(data, packed)
+    end
 end
 
 const OwnedSeq{A} = Union{LongSequence{A}, ResizableSeq{A}}
@@ -49,10 +51,10 @@ Base.@propagate_inbounds function LongSubSeq{A}(seq::SeqOrView{B}, part::Abstrac
         throw(ArgumentError("incompatible view alphabet"))
     end
     @boundscheck checkbounds(seq, part)
-    isempty(part) && return LongSubSeq{A}(seq.data, zero(UInt64))
+    isempty(part) && return new_longsubseq(A, seq.data, zero(UInt64))
     start = bitindex(seq, first(part))
     data = RefVector(memoryref(memoryref(seq.data), Int(index(start))))
-    return LongSubSeq{A}(data, pack_length(length(part), offset(start)))
+    return new_longsubseq(A, data, pack_length(length(part), offset(start)))
 end
 
 LongSubSeq{A}(seq::SeqOrView) where A = LongSubSeq{A}(seq, 1:length(seq))

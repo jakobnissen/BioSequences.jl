@@ -130,9 +130,13 @@ true
 """
 struct EncodeError{A<:Alphabet,T} <: Exception
     val::T
+
+    global function new_encodeerror(::A, val::T) where {A<:Alphabet,T}
+        return new{A,T}(val)
+    end
 end
 
-EncodeError(::A, val::T) where {A,T} = EncodeError{A,T}(val)
+EncodeError(a::Alphabet, val) = new_encodeerror(a, val)
 
 function Base.showerror(io::IO, err::EncodeError{A}) where {A}
     val = err.val

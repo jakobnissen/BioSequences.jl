@@ -22,6 +22,10 @@ end
 struct GeneticCode <: AbstractDict{UInt64, AminoAcid}
     name::String
     tbl::NTuple{64, AminoAcid}
+
+    global function new_geneticcode(name::AbstractString, tbl::NTuple{64, AminoAcid})
+        return new(name, tbl)
+    end
 end
 
 ###
@@ -131,7 +135,7 @@ function parse_gencode(s)
         codon = unambiguous_codon(b1, b2, b3)
         codearr[codon + one(UInt64)] = aa
     end
-    return GeneticCode(name, NTuple{64, AminoAcid}(codearr))
+    return new_geneticcode(name, NTuple{64, AminoAcid}(codearr))
 end
 
 # Genetic codes translation tables are taken from the NCBI taxonomy database.

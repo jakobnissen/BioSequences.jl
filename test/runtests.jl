@@ -26,6 +26,33 @@ end
 # Test for the absence of ubound type parameters in the package
 @test length(Test.detect_unbound_args(BioSequences, recursive=true)) == 0
 
+@testset "Private field constructors" begin
+    seq = dna"ACGT"
+    re = biore"AC"d
+    for (constructor, value) in (
+        (LongSequence, seq),
+        (ResizableSeq, ResizableSeq(seq)),
+        (LongSubSeq, view(seq, 2:3)),
+        (ExactSearchQuery, ExactSearchQuery(seq)),
+        (ApproximateSearchQuery, ApproximateSearchQuery(seq)),
+        (BioRegexMatch, match(re, seq)),
+        (BioSequences.RE.RegexMatchIterator, eachmatch(re, seq)),
+        (BioSequences.Search, BioSequences.search(DNA_A, seq)),
+        (BioSequences.GeneticCode, ncbi_trans_table[1]),
+        (BioSequences.EncodeError, BioSequences.EncodeError(DNAAlphabet{2}(), DNA_N)),
+    )
+        fields = ntuple(i -> getfield(value, i), fieldcount(typeof(value)))
+        @test !applicable(constructor, fields...)
+        @test !applicable(typeof(value), fields...)
+    end
+    matrix = zeros(4, 2)
+    @test !applicable(PFM{DNA,Float64}, matrix)
+    @test !applicable(PWM{DNA,Float64}, matrix)
+    pwm = PWM{DNA}(matrix)
+    query = PWMSearchQuery(pwm, 1.0)
+    @test !applicable(typeof(query), pwm, 1.0)
+end
+
 # Test utils not dependent on BioSymbols
 include("utils.jl")
 include("bit-manipulation.jl")

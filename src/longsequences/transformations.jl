@@ -5,7 +5,7 @@ function reallocate!(seq::ResizableSeq{A}, len::Int, front::Int, force::Bool) wh
     spare = force ? 0 : max(1, words ÷ 2)
     mem = Memory{UInt64}(undef, words + 2spare)
     data = iszero(spare) ? RefVector(mem) : RefVector(memoryref(mem, spare + 1))
-    tmp = ResizableSeq{A}(data, pack_length(len, 0))
+    tmp = new_resizableseq(A, data, pack_length(len, 0))
     copyto!(tmp, front + 1, seq, 1, min(length(seq), len))
     seq.data = tmp.data
     seq.len_offset = tmp.len_offset
@@ -79,7 +79,7 @@ end
 
 function Base.filter(f, seq::FixedSeq{A}) where A
     tmp = filter!(f, ResizableSeq(seq))
-    return LongSequence{A}(tmp.data, length(tmp))
+    return new_longsequence(A, tmp.data, length(tmp))
 end
 
 """

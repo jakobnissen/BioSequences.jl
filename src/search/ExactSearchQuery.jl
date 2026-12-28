@@ -64,6 +64,10 @@ struct ExactSearchQuery{F<:Function,S<:BioSequence}
     bloom_mask::UInt64  # compatibility bits / bloom mask
     fshift::Int         # shift length for forward search
     bshift::Int         # shift length for backward search
+
+    global function new_exactsearchquery(comparator::F, pat::S, mask, fshift, bshift) where {F,S}
+        return new{F,S}(comparator, pat, mask, fshift, bshift)
+    end
 end
 
 """
@@ -76,11 +80,9 @@ Construct an [`ExactSearchQuery`](@ref) predicate for use with `Base` find funct
 - `comparator`: A function used to compare the symbols between sequences. `isequal` by default.
 """
 function ExactSearchQuery(pat::BioSequence, comparator::Function = isequal)
-    T = ExactSearchQuery{typeof(comparator),typeof(pat)}
-
     m = length(pat)
     if m == 0
-        return T(comparator, pat, UInt64(0), 0, 0)
+        return new_exactsearchquery(comparator, pat, UInt64(0), 0, 0)
     end
 
     first = @inbounds pat[1]
@@ -99,7 +101,7 @@ function ExactSearchQuery(pat::BioSequence, comparator::Function = isequal)
             set_bshift = false
         end
     end
-    return T(comparator, pat, bloom_mask, fshift, bshift)
+    return new_exactsearchquery(comparator, pat, bloom_mask, fshift, bshift)
 end
 
 

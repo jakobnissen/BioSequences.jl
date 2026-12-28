@@ -241,11 +241,15 @@ struct Search{Q,I}
     query::Q
     itr::I
     overlap::Bool
+
+    global function new_search(query::Q, itr::I, overlap::Bool) where {Q,I}
+        return new{Q,I}(query, itr, overlap)
+    end
 end
 
 const DEFAULT_OVERLAP = true
 
-search(query, itr; overlap = DEFAULT_OVERLAP) = Search(query, itr, overlap)
+search(query, itr; overlap = DEFAULT_OVERLAP) = new_search(query, itr, overlap)
 
 function Base.iterate(itr::Search, state=firstindex(itr.itr))
     val = findnext(itr.query, itr.itr, state)

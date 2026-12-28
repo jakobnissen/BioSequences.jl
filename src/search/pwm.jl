@@ -22,7 +22,7 @@ struct PFM{S,T<:Real} <: AbstractMatrix{T}
     # row: symbol, column: position
     data::Matrix{T}
 
-    function PFM{S,T}(m::AbstractMatrix{T}) where {S<:Union{DNA,RNA},T}
+    global function new_pfm(::Type{S}, m::AbstractMatrix{T}) where {S<:Union{DNA,RNA},T}
         if size(m, 1) != 4
             throw(ArgumentError("PFM must have four rows"))
         end
@@ -31,7 +31,7 @@ struct PFM{S,T<:Real} <: AbstractMatrix{T}
 end
 
 function PFM{S}(m::AbstractMatrix{T}) where {S, T}
-    return PFM{S,T}(m)
+    return new_pfm(S, m)
 end
 Base.convert(::Type{PFM{S}}, m::AbstractMatrix{T}) where {S, T} = PFM{S}(m)
 
@@ -75,7 +75,7 @@ Base.BroadcastStyle(s1::PFMBroadcastStyle, s2::Base.BroadcastStyle) = s1
 # Resolve ambiguity with Base's fallback; preserve Base's semantics.
 Base.BroadcastStyle(::PFMBroadcastStyle, ::Broadcast.Unknown) = Broadcast.Unknown()
 function Base.similar(bc::Broadcast.Broadcasted{PFMBroadcastStyle{S}}, elt::Type{T}) where {S, T}
-    return PFM{S, T}(similar(Array{T}, axes(bc)))
+    return PFM{S}(similar(Array{T}, axes(bc)))
 end
 
 function Base.IndexStyle(::Type{<:PFM})
@@ -128,7 +128,7 @@ struct PWM{S,T<:Real} <: AbstractMatrix{T}
     # maxscore[i] == sum(maximum(data, 1)[i:end])
     maxscore::Vector{T}
 
-    function PWM{S,T}(pwm::AbstractMatrix) where {S<:Union{DNA,RNA},T}
+    global function new_pwm(::Type{S}, ::Type{T}, pwm::AbstractMatrix) where {S<:Union{DNA,RNA},T}
         if size(pwm, 1) != 4
             throw(ArgumentError("PWM must have four rows"))
         end
@@ -151,7 +151,7 @@ function PWM(pfm::PFM{S}; prior = fill(1/4, 4)) where S <: Union{DNA,RNA}
         throw(ArgumentError("prior must be sum to 1"))
     end
     prob = pfm ./ sum(pfm, dims = 1)
-    return PWM{S,Float64}(log2.(prob ./ prior))
+    return new_pwm(S, Float64, log2.(prob ./ prior))
 end
 
 """
@@ -185,7 +185,7 @@ BioSequences.PWM{BioSymbols.DNA,Float64}:
 ```
 """
 function PWM{T}(pwm::AbstractMatrix) where T <: Union{DNA,RNA}
-    return PWM{T,eltype(pwm)}(pwm)
+    return new_pwm(T, eltype(pwm), pwm)
 end
 
 function Base.IndexStyle(::Type{<:PWM})
@@ -360,7 +360,13 @@ end
 struct PWMSearchQuery{S,T,R<:Real}
     pwm::PWM{S,T}
     threshold::R
+
+    global function new_pwmsearchquery(pwm::PWM{S,T}, threshold::R) where {S,T,R<:Real}
+        return new{S,T,R}(pwm, threshold)
+    end
 end
+
+PWMSearchQuery(pwm::PWM, threshold::Real) = new_pwmsearchquery(pwm, threshold)
 
 function PWMSearchQuery(sequences, threshold::Real, prior = fill(1 / 4, 4))
     pfm = PFM(sequences)

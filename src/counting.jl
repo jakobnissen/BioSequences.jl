@@ -1,4 +1,4 @@
-trunc_seq(x::LongSequence, len::Int) = typeof(x)(x.data, len)
+trunc_seq(x::LongSequence{A}, len::Int) where A = new_longsequence(A, x.data, len)
 trunc_seq(x::OffsetSeq, len::Int) = view(x, 1:len)
 
 @inline function counter_2seq(tail::Function, body::Function, a::SeqOrView, b::SeqOrView)

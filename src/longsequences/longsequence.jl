@@ -87,7 +87,9 @@ struct LongSequence{A <: Alphabet} <: BioSequence{A}
     data::RefVector{UInt64}
     len::Int
 
-    LongSequence{A}(data::RefVector{UInt64}, len::Int) where A = new{A}(data, len)
+    global function new_longsequence(::Type{A}, data::RefVector{UInt64}, len::Int) where A
+        return new{A}(data, len)
+    end
 end
 
 """
@@ -102,7 +104,9 @@ mutable struct ResizableSeq{A <: Alphabet} <: BioSequence{A}
     data::RefVector{UInt64}
     len_offset::UInt64
 
-    ResizableSeq{A}(data::RefVector{UInt64}, packed::UInt64) where A = new{A}(data, packed)
+    global function new_resizableseq(::Type{A}, data::RefVector{UInt64}, packed::UInt64) where A
+        return new{A}(data, packed)
+    end
 end
 
 "An alias for LongSequence{<:NucleicAcidAlphabet{N}}"

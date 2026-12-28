@@ -70,6 +70,10 @@ struct ApproximateSearchQuery{F<:Function,S<:BioSequence}
     fPcom::Vector{UInt64}   # compatibility vector for forward search
     bPcom::Vector{UInt64}   # compatibility vector for backward search
     H::Vector{Int}          # distance vector for alignback function
+
+    global function new_approximatesearchquery(comparator::F, pat::S, fw, bw, H) where {F,S}
+        return new{F,S}(comparator, pat, fw, bw, H)
+    end
 end
 
 """
@@ -101,7 +105,7 @@ function ApproximateSearchQuery(pat::S, comparator::F = isequal) where {F<:Funct
 
     H = Vector{Int}(undef, length(pat) + 1)
 
-    return ApproximateSearchQuery{F,S}(comparator, copy(pat), fw, bw, H)
+    return new_approximatesearchquery(comparator, copy(pat), fw, bw, H)
 end
 
 """
