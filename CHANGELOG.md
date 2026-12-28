@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
 ## [4.0.0]
+* Remove the generic constructor for all `AbstractString` subtypes. Use
+  `S(String(seq))` when a string type `S` has no constructor for sequences.
 * Delete `Base.convert` methods of types which has identity, such as sequence types.
   Use constructors such as `LongDNA{4}(seq)` to explicitly create sequences.
 * Inner constructors that were not supposed to be public are how hidden.

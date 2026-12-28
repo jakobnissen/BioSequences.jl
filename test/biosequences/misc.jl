@@ -1,7 +1,13 @@
+struct StringWrapper <: AbstractString
+    data::String
+    StringWrapper(s::String) = new(s)
+end
+
 @testset "Convert to String or Vector" begin
     seq = SimpleSeq("ACGUAAUUUCA")
 
     @test String(seq) == "ACGUAAUUUCA"
+    @test !applicable(StringWrapper, seq)
 
     seq = SimpleSeq(RNA[])
     @test isempty(seq)
