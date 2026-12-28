@@ -179,6 +179,10 @@ export
     n_gaps,
     n_certain,
     gc_content,
+    GeneticCode,
+    TranslationError,
+    TranslationErrorKind,
+    try_translate!,
     translate!,
     translate,
     ncbi_trans_table,
@@ -193,6 +197,9 @@ export
     scoreat,
     seqmatrix,
     majorityvote
+
+public standard_genetic_code
+public INCOMPLETE_CODON, GAP_IN_CODON, AMBIGUOUS_TRANSLATION
 
 using MemoryViews: RefVector
 using BioSymbols

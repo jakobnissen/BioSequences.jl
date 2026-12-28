@@ -141,42 +141,53 @@ E.g. `reverse` instead of `reverse!`, and `ungap` instead of `ungap!`.
 
 #### Translation
 
-Translation is a slightly more complex transformation for RNA sequences, and so
-we describe it here in more detail.
+[`translate`](@ref) converts DNA or RNA to an amino acid sequence. It uses
+the standard genetic code by default. To use a different code, look up
+its NCBI ID in [`ncbi_trans_table`](@ref) or construct a [`GeneticCode`](@ref).
 
-The [`translate`](@ref) function translates a sequence of codons in an RNA sequence
-to an amino acid sequence based on a genetic code. The `BioSequences` package
-provides all NCBI-defined genetic codes, and they are registered in
-[`ncbi_trans_table`](@ref).
+```jldoctest
+julia> translate(dna"ATGTGA")
+2aa Amino Acid Sequence:
+M*
+
+julia> translate(dna"ATGTGA"; code=ncbi_trans_table[2])
+2aa Amino Acid Sequence:
+MW
+```
 
 ```@docs
 translate
 translate!
+try_translate!
+TranslationError
+TranslationErrorKind
+GeneticCode
+BioSequences.standard_genetic_code
 ncbi_trans_table
 ```
 
 ```jldoctest
 julia> ncbi_trans_table
 Translation Tables:
-  1. The Standard Code (standard_genetic_code)
-  2. The Vertebrate Mitochondrial Code (vertebrate_mitochondrial_genetic_code)
-  3. The Yeast Mitochondrial Code (yeast_mitochondrial_genetic_code)
-  4. The Mold, Protozoan, and Coelenterate Mitochondrial Code and the Mycoplasma/Spiroplasma Code (mold_mitochondrial_genetic_code)
-  5. The Invertebrate Mitochondrial Code (invertebrate_mitochondrial_genetic_code)
-  6. The Ciliate, Dasycladacean and Hexamita Nuclear Code (ciliate_nuclear_genetic_code)
-  9. The Echinoderm and Flatworm Mitochondrial Code (echinoderm_mitochondrial_genetic_code)
- 10. The Euplotid Nuclear Code (euplotid_nuclear_genetic_code)
- 11. The Bacterial, Archaeal and Plant Plastid Code (bacterial_plastid_genetic_code)
- 12. The Alternative Yeast Nuclear Code (alternative_yeast_nuclear_genetic_code)
- 13. The Ascidian Mitochondrial Code (ascidian_mitochondrial_genetic_code)
- 14. The Alternative Flatworm Mitochondrial Code (alternative_flatworm_mitochondrial_genetic_code)
- 15. Blepharisma Macronuclear Code (blepharisma_macronuclear_genetic_code)
- 16. Chlorophycean Mitochondrial Code (chlorophycean_mitochondrial_genetic_code)
- 21. Trematode Mitochondrial Code (trematode_mitochondrial_genetic_code)
- 22. Scenedesmus obliquus Mitochondrial Code (scenedesmus_obliquus_mitochondrial_genetic_code)
- 23. Thraustochytrium Mitochondrial Code (thraustochytrium_mitochondrial_genetic_code)
- 24. Pterobranchia Mitochondrial Code (pterobrachia_mitochondrial_genetic_code)
- 25. Candidate Division SR1 and Gracilibacteria Code (candidate_division_sr1_genetic_code)
+  1. The Standard Code
+  2. The Vertebrate Mitochondrial Code
+  3. The Yeast Mitochondrial Code
+  4. The Mold, Protozoan, and Coelenterate Mitochondrial Code and the Mycoplasma/Spiroplasma Code
+  5. The Invertebrate Mitochondrial Code
+  6. The Ciliate, Dasycladacean and Hexamita Nuclear Code
+  9. The Echinoderm and Flatworm Mitochondrial Code
+ 10. The Euplotid Nuclear Code
+ 11. The Bacterial, Archaeal and Plant Plastid Code
+ 12. The Alternative Yeast Nuclear Code
+ 13. The Ascidian Mitochondrial Code
+ 14. The Alternative Flatworm Mitochondrial Code
+ 15. Blepharisma Macronuclear Code
+ 16. Chlorophycean Mitochondrial Code
+ 21. Trematode Mitochondrial Code
+ 22. Scenedesmus obliquus Mitochondrial Code
+ 23. Thraustochytrium Mitochondrial Code
+ 24. Pterobranchia Mitochondrial Code
+ 25. Candidate Division SR1 and Gracilibacteria Code
 
 ```
 

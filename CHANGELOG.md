@@ -5,6 +5,15 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
 ## [4.0.0]
+* Translation API has been upgrades:
+    - Rename the translation keyword `allow_ambiguous_codons` to `allow_ambiguous_aa`.
+    - Remove the `alternative_start` translation keyword.
+    - `BioSequences.standard_genetic_code` is now public.
+    - Remove global identifiers of nonstandard NCBI codes. Access nonstandard
+      built-in codes by NCBI ID through the read-only dictionary `ncbi_trans_table`
+    - Construct a `GeneticCode` from RNA triplet and amino acid pairs
+    - Translation failures now throw `TranslationError`. Use `try_translate!` to
+      receive the error and recover the successfully translated prefix.
 * Remove the generic constructor for all `AbstractString` subtypes. Use
   `S(String(seq))` when a string type `S` has no constructor for sequences.
 * Delete `Base.convert` methods of types which has identity, such as sequence types.

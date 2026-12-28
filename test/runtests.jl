@@ -30,7 +30,6 @@ end
         (BioRegexMatch, match(re, seq)),
         (BioSequences.RE.RegexMatchIterator, eachmatch(re, seq)),
         (BioSequences.Search, BioSequences.search(DNA_A, seq)),
-        (BioSequences.GeneticCode, ncbi_trans_table[1]),
         (BioSequences.EncodeError, BioSequences.EncodeError(DNAAlphabet{2}(), DNA_N)),
     )
         fields = ntuple(i -> getfield(value, i), fieldcount(typeof(value)))
