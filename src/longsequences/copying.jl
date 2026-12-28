@@ -8,14 +8,14 @@
 ### License is MIT: https://github.com/BioJulia/BioSequences.jl/blob/master/LICENSE.md
 
 """
-    copy!(dst::LongSequence, src::BioSequence)
+    copy!(dst::SeqOrView, src::BioSequence)
 
-Copy the content of `src` to `dst` in place, resizing `dst` to fit.
+Copy the content of `src` to `dst` in place, resizing a `ResizableSeq` to fit.
 The alphabets of `src` and `dst` must be compatible.
 
 # Examples
 ```
-julia> seq = copy!(dna"TAG", dna"AACGTM")
+julia> seq = copy!(ResizableSeq(dna"TAG"), dna"AACGTM")
 6nt DNA Sequence:
 AACGTM
 
@@ -24,35 +24,14 @@ julia> copy!(seq, rna"UUAG")
 TTAG
 ```
 """
-function Base.copy!(dst::SeqOrView{A}, src::SeqOrView{A}) where {A <: Alphabet}
-    return _copy!(dst, src)
+function Base.copy!(dst::SeqOrView, src::BioSequence)
+    fit_length!(dst, length(src))
+    return copyto!(dst, src)
 end
 
-function Base.copy!(dst::SeqOrView{<:NucleicAcidAlphabet{N}},
-                    src::SeqOrView{<:NucleicAcidAlphabet{N}}) where N
-    return _copy!(dst, src)
-end
-
-function _copy!(dst::LongSequence, src::LongSequence)
-    resize!(dst.data, length(src.data))
-    copyto!(dst.data, src.data)
-    dst.len = src.len
+function fit_length!(dst::FixedSeq, len::Integer)
+    length(dst) == len || throw(DimensionMismatch("fixed destination has length $(length(dst)), expected $len"))
     return dst
-end
-
-# This is specific to views because it might overwrite itself
-function _copy!(dst::SeqOrView{A}, src::SeqOrView) where {A <: Alphabet}
-	# This intentionally throws an error for LongSubSeq
-	if length(dst) != length(src)
-		resize!(dst, length(src))
-	end
-	if dst.data === src.data
-		longseq = LongSequence{A}(src)
-		src_ = LongSubSeq{A}(longseq.data, 1:length(longseq))
-	else
-		src_ = src
-	end
-	return copyto!(dst, 1, src_, 1, length(src))
 end
 
 function Base.copyto!(dst::SeqOrView{A}, doff::Integer,
@@ -74,8 +53,13 @@ function _copyto!(dst::SeqOrView{A}, doff::Integer,
     @boundscheck checkbounds(src, soff:soff+N-1)
 
     # This prevents a sequence from destructively overwriting its own data
-    if (dst === src) & (doff > soff)
-        return _copyto!(dst, doff, src[soff:soff+N-1], 1, N)
+    if parent(dst.data) === parent(src.data)
+        # Compare absolute positions even for views starting in different words.
+        delta = (length(src.data) - length(dst.data)) * symbols_per_data_element(dst) +
+            div(offset(dst) - offset(src), bits_per_symbol(dst)) + Int(doff) - Int(soff)
+        if 0 < delta < N
+            return _copyto!(dst, doff, src[soff:soff+N-1], 1, N)
+        end
     end
 
     id = bitindex(dst, doff)
@@ -83,6 +67,23 @@ function _copyto!(dst::SeqOrView{A}, doff::Integer,
     rest = N * bits_per_symbol(A())
     dstdata = dst.data
     srcdata = src.data
+
+    # For a fresh, aligned destination, realign full words in one pass.
+    # Leave partial words to the masked loop so adjacent symbols survive.
+    if iszero(offset(id)) && rest >= 64 && parent(dstdata) !== parent(srcdata)
+        words, rest = divrem(rest, 64)
+        d, s = Int(index(id)), Int(index(is))
+        shift = offset(is)
+        if iszero(shift)
+            copyto!(dstdata, d, srcdata, s, words)
+        else
+            @inbounds @simd for i in 0:words-1
+                dstdata[d+i] = (srcdata[s+i] >> shift) | (srcdata[s+i+1] << ((64 - shift) & 63))
+            end
+        end
+        id += 64words
+        is += 64words
+    end
 
     @inbounds while rest > 0
         # move `k` bits from `src` to `dst`
@@ -111,14 +112,14 @@ const SeqLike = Union{AbstractVector, AbstractString}
 const ASCIILike = Union{String, SubString{String}}
 
 """
-    copy!(dst::LongSequence, src)
+    copy!(dst::SeqOrView, src)
 
-In-place copy content of sequence-like object `src` to `dst`, resizing `dst` to fit.
+In-place copy content of sequence-like object `src` to `dst`, resizing a `ResizableSeq` to fit.
 The content of `src` must be able to be encoded to the alphabet of `dst`.
 
 # Examples
 ```
-julia> seq = copy!(dna"TAG", "AACGTM")
+julia> seq = copy!(ResizableSeq(dna"TAG"), "AACGTM")
 6nt DNA Sequence:
 AACGTM
 
@@ -136,13 +137,13 @@ function Base.copy!(dst::SeqOrView{<:Alphabet}, src::ASCIILike, C::AsciiAlphabet
 end
 
 function Base.copy!(dst::SeqOrView{<:Alphabet}, src::AbstractVector{UInt8}, ::AsciiAlphabet)
-    resize!(dst, length(src))
-    return encode_chunks!(dst, 1, src, 1, length(src))
+    fit_length!(dst, length(src))
+    return copyto!(dst, 1, src, 1, length(src))
 end
 
 function Base.copy!(dst::SeqOrView{<:Alphabet}, src::SeqLike, ::AlphabetCode)
     len = length(src) # calculate only once
-    resize!(dst, len)
+    fit_length!(dst, len)
     return copyto!(dst, 1, src, 1, len)
 end
 

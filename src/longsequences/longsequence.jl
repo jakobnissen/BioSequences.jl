@@ -36,8 +36,8 @@
 """
     LongSequence{A <: Alphabet}
 
-General-purpose `BioSequence`. This type is mutable and variable-length, and should
-be preferred for most use cases.
+General-purpose `BioSequence`. Symbols can be changed in place, but the length is fixed.
+Use [`ResizableSeq`](@ref) for operations that change the length.
 
 # Extended help
 `LongSequence{A<:Alphabet} <: BioSequence{A}` is parameterized by a concrete
@@ -83,13 +83,26 @@ Some computations that use bitwise operations will also be dramatically faster.
 The same applies to `LongSequence{RNAAlphabet{4}}`; simply replace the alphabet
 parameter with `RNAAlphabet{2}` in order to benefit.
 """
-mutable struct LongSequence{A <: Alphabet} <: BioSequence{A}
-    const data::Vector{UInt64}  # encoded character sequence data
-    len::UInt
+struct LongSequence{A <: Alphabet} <: BioSequence{A}
+    data::RefVector{UInt64}
+    len::Int
 
-    function LongSequence{A}(data::Vector{UInt64}, len::UInt) where {A <: Alphabet}
-        new{A}(data, len)
-    end
+    LongSequence{A}(data::RefVector{UInt64}, len::Int) where A = new{A}(data, len)
+end
+
+"""
+    ResizableSeq{A <: Alphabet}
+    ResizableSeq(seq::BioSequence)
+
+An owning sequence that can grow at either end. Constructing from another
+sequence copies its symbols. Views remain valid after resizing but may refer
+to the old storage if the sequence reallocates.
+"""
+mutable struct ResizableSeq{A <: Alphabet} <: BioSequence{A}
+    data::RefVector{UInt64}
+    len_offset::UInt64
+
+    ResizableSeq{A}(data::RefVector{UInt64}, packed::UInt64) where A = new{A}(data, packed)
 end
 
 "An alias for LongSequence{<:NucleicAcidAlphabet{N}}"
@@ -103,14 +116,6 @@ const LongRNA{N} = LongSequence{RNAAlphabet{N}}
 
 "An alias for LongSequence{AminoAcidAlphabet}"
 const LongAA = LongSequence{AminoAcidAlphabet}
-
-# Basic attributes
-Base.length(seq::LongSequence) = seq.len % Int
-encoded_data_eltype(::Type{<:LongSequence}) = UInt64
-Base.copy(x::LongSequence) = typeof(x)(copy(x.data), x.len)
-
-# Derived basic attributes
-symbols_per_data_element(x::LongSequence) = div(64, bits_per_symbol(Alphabet(x)))
 
 include("seqview.jl")
 include("chunk_iterator.jl")

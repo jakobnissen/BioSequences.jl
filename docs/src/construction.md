@@ -90,7 +90,7 @@ TATATATATATATATATATA
 ```
 
 Sequence views (`LongSubSeq`s) are special in that they do not own their own data,
-and must be constructed from a `LongSequence` or another `LongSubSeq`:
+and must be constructed from a `LongSequence`, a `ResizableSeq` or another `LongSubSeq`:
 
 ```jldoctest
 julia> seq = LongDNA{4}("TACGGACATTA")
@@ -157,147 +157,27 @@ julia> aa"ARNDCQEGHILKMFPSTWYVX"
 ARNDCQEGHILKMFPSTWYVX
 ```
 
-However, it should be noted that by default these sequence literals
-allocate the `LongSequence` object before the code containing the sequence
-literal is run.
-This means there may be occasions where your program does not behave as you
-first expect.
-For example consider the following code:
+Sequence literals create fixed-length sequences. By default, each occurrence
+is allocated once and reused across calls. Use the `d` flag when you need
+fresh storage for mutation.
 
 ```jldoctest
-julia> function foo()
-           s = dna"CTT"
-           push!(s, DNA_A)
-       end
-foo (generic function with 1 method)
+julia> f() = dna"CTT"d;
 
+julia> s = f(); s[1] = DNA_A; String(f())
+"CTT"
 ```
 
-```@meta
-DocTestSetup = quote
-    using BioSequences
-    function foo()
-        s = dna"CTT"d
-        push!(s, DNA_A)
-    end
-end
-```
-
-You might expect that every time you call `foo`, that a DNA sequence `CTTA` would
-be returned. You might expect that this is because every time `foo` is called,
-a new DNA sequence variable `CTT` is created, and the `A` nucleotide is pushed
-to it, and the result, `CTTA` is returned.
-In other words you might expect the following output:
+To grow a sequence, construct a `ResizableSeq` from the literal. This copies
+the symbols, so the literal can safely be reused.
 
 ```jldoctest
-julia> foo()
+julia> s = ResizableSeq(dna"CTT");
+
+julia> push!(s, DNA_A)
 4nt DNA Sequence:
 CTTA
-
-julia> foo()
-4nt DNA Sequence:
-CTTA
-
-julia> foo()
-4nt DNA Sequence:
-CTTA
-
 ```
-
-However, this is not what happens; instead, the following happens:
-
-```@meta
-DocTestSetup = quote
-    using BioSequences
-    function foo()
-        s = dna"CTT"s
-        push!(s, DNA_A)
-    end
-end
-```
-
-```jldoctest
-julia> foo()
-4nt DNA Sequence:
-CTTA
-
-julia> foo()
-5nt DNA Sequence:
-CTTAA
-
-julia> foo()
-6nt DNA Sequence:
-CTTAAA
-
-```
-
-The reason for this is that the sequence literal is allocated only once
-before the first time the function `foo` is called. Therefore, `s` in
-`foo` is always a reference to that one sequence that was allocated.
-So one sequence is created before `foo` is called, and then a nucleotide is appended
-to it on every call to `foo`. Thus, that one allocated sequence grows with every
-call to `foo`.
-
-If you want `foo` to create a new sequence each time it is called,
-then you can add a flag to the end of the sequence literal to dictate behaviour:
-A flag of `s` means 'static': the sequence will be allocated before the code is run,
-as is the default behaviour described above.
-However, providing the `d` flag changes the behaviour: `d` means 'dynamic':
-the sequence will be allocated whilst the code is running, and not before.
-So to change `foo` so that it creates a new sequence
-each time it is called, simply add the `d` flag to the sequence literal:
-```@meta
-DocTestSetup = quote
-    using BioSequences
-end
-```
-
-```jldoctest
-julia> function foo()
-           s = dna"CTT"d     # 'd' flag appended to the string literal.
-           push!(s, DNA_A)
-       end
-foo (generic function with 1 method)
-
-```
-
-Now every time `foo` is called, a new sequence `CTT` is created, and an `A`
-nucleotide is pushed to it:
-```@meta
-DocTestSetup = quote
-    using BioSequences
-    function foo()
-        s = dna"CTT"d
-        push!(s, DNA_A)
-    end
-end
-```
-
-```jldoctest
-julia> foo()
-4nt DNA Sequence:
-CTTA
-
-julia> foo()
-4nt DNA Sequence:
-CTTA
-
-julia> foo()
-4nt DNA Sequence:
-CTTA
-
-```
-```@meta
-DocTestSetup = quote
-    using BioSequences
-end
-```
-
-So the take-home message of sequence literals is this:
-
-Be careful when you are using sequence literals inside of functions, and inside
-the bodies of things like for loops. And if you use them and are unsure, use the
-the `s` and `d` flags to ensure the behaviour you get is the behaviour you intend.
 
 ```@docs
 @dna_str

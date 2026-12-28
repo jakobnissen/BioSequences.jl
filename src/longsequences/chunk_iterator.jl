@@ -1,7 +1,5 @@
 struct LongSeqChunks
-    # TODO: Switch to Memory when possible
-    # That also necessitates a first_index field
-    v::Vector{UInt64}
+    v::RefVector{UInt64}
     last_index::UInt
 end
 
@@ -38,8 +36,7 @@ function iter_chunks(seq::LongSequence)::Tuple{LongSeqChunks, Tuple{UInt64, UInt
 end
 
 struct SubSeqChunks
-    # TODO: Switch to Memory where possible
-    v::Vector{UInt64}
+    v::RefVector{UInt64}
     # First index to load from
     first_index::UInt
     # Last index to load from (except index + 1, if offset if not zero)
@@ -74,7 +71,7 @@ end
 end
 
 
-function iter_chunks(seq::LongSubSeq)::Tuple{SubSeqChunks, Tuple{UInt64, UInt8}}
+function iter_chunks(seq::OffsetSeq)::Tuple{SubSeqChunks, Tuple{UInt64, UInt8}}
     len = div(length(seq) % UInt, symbols_per_data_element(seq))
     bps = bits_per_symbol(Alphabet(seq))
     fbi = firstbitindex(seq)
@@ -170,7 +167,7 @@ function parts(seq::LongSequence)
     (head, body, tail)
 end
 
-function parts(seq::LongSubSeq)
+function parts(seq::OffsetSeq)
     data = seq.data
     zero_end = (zero(UInt64), zero(UInt8))
     len = length(seq)
@@ -201,7 +198,7 @@ function parts(seq::LongSubSeq)
     # position.
     tail_shift = (head_shift * (lbii == fbii)) & 63
     bits_in_tail = (offset(bitindex(seq, len + 1)) % UInt8) & 0x3f
-    bits_in_tail -= tail_shift % UInt8
+    bits_in_tail = (bits_in_tail - tail_shift % UInt8) & 0x3f
     tail = if iszero(bits_in_tail)
         zero_end
     else

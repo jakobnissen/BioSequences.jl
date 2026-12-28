@@ -53,7 +53,7 @@ end # testset
 @testset "Copy! sequence" begin
     function test_copy!(A, srctxt)
         src = LongSequence{A}(srctxt)
-        dst = LongSequence{A}(undef, 0)
+        dst = ResizableSeq{A}(undef, 0)
         for len in [max(0, length(src) - 3), length(src), length(src) + 4]
             resize!(dst, len)
             copy!(dst, src)
@@ -67,8 +67,8 @@ end # testset
 
     #  Also works across nucleotide types!
     for N in (2,4)
-        src = LongDNA{N}(random_dna(33, [0.25, 0.25, 0.25, 0.25]))
-        dst = LongRNA{N}(random_rna(31, [0.25, 0.25, 0.25, 0.25]))
+        src = ResizableSeq{DNAAlphabet{N}}(random_dna(33, [0.25, 0.25, 0.25, 0.25]))
+        dst = ResizableSeq{RNAAlphabet{N}}(random_rna(31, [0.25, 0.25, 0.25, 0.25]))
         copy!(dst, src)
         @test String(typeof(dst)(src)) == String(dst)
         resize!(dst, 16)
@@ -129,11 +129,11 @@ end
     end
 
     probs = [0.25, 0.25, 0.25, 0.25, 0.00]
-    dna2 = LongDNA{2}(undef, 6)
-    dna4 = LongDNA{4}(undef, 6)
-    rna2 = LongRNA{2}(undef, 6)
-    rna4 = LongRNA{4}(undef, 6)
-    aa = LongAA(undef, 6)
+    dna2 = ResizableSeq{DNAAlphabet{2}}(undef, 6)
+    dna4 = ResizableSeq{DNAAlphabet{4}}(undef, 6)
+    rna2 = ResizableSeq{RNAAlphabet{2}}(undef, 6)
+    rna4 = ResizableSeq{RNAAlphabet{4}}(undef, 6)
+    aa = ResizableSeq{AminoAcidAlphabet}(undef, 6)
     for dtype in [Vector{UInt8}, Vector{Char}, String, Test.GenericString]
         for len in [0, 1, 5, 16, 32, 100]
             test_copy!(dna2, dtype(random_dna(len, probs)))
@@ -274,8 +274,8 @@ end
 @testset "Join" begin
     function test_join(::Type{T}, seqs, result) where T
         @test join(T, seqs) == result
-        @test join!(T(), seqs) == result
-        long_seq = T(undef, 1000)
+        @test join!(ResizableSeq(T()), seqs) == result
+        long_seq = ResizableSeq{typeof(Alphabet(T))}(undef, 1000)
         @test join!(long_seq, seqs) == result
     end
 
@@ -295,7 +295,7 @@ end
     # destination to their final length.
     for (n, result) in [(0, dna""), (1, dna"C"), (4, dna"CCCC"), (6, dna"CCCCCC")]
         @test join(LongDNA{4}, (dna"C" for _ in 1:n)) == result
-        seq = LongDNA{4}("AAAA")
+        seq = ResizableSeq{DNAAlphabet{4}}("AAAA")
         @test join!(seq, (dna"C" for _ in 1:n)) == result
         @test length(seq) == n
     end

@@ -1,5 +1,5 @@
-trunc_seq(x::LongSequence, len::Int) = typeof(x)(x.data, len % UInt)
-trunc_seq(x::LongSubSeq, len::Int) = typeof(x)(x.data, first(x.part):first(x.part)+len-1)
+trunc_seq(x::LongSequence, len::Int) = typeof(x)(x.data, len)
+trunc_seq(x::OffsetSeq, len::Int) = view(x, 1:len)
 
 @inline function counter_2seq(tail::Function, body::Function, a::SeqOrView, b::SeqOrView)
     # TODO: Remove these first lines at the API change
@@ -355,7 +355,7 @@ function count_symbol(seq::BioSequence, sym::BioSymbol)
     n
 end
 
-function count_symbol(seq::Union{LongSubSeq, LongSequence}, sym::BioSymbol)
+function count_symbol(seq::SeqOrView, sym::BioSymbol)
     enc = encode(Alphabet(seq), sym)
     tail = (chunk, rm) -> begin
         mask = UInt64(1) << (rm & 63) - 1

@@ -5,9 +5,9 @@
 ### License is MIT: https://github.com/BioJulia/BioSequences.jl/blob/master/LICENSE.md
 
 # Basic get/setindex methods
-@inline function bitindex(x::LongSequence, i::Integer)
+@inline function bitindex(x::SeqOrView, i::Integer)
     N = BitsPerSymbol(Alphabet(typeof(x)))
-    bitindex(N, encoded_data_eltype(typeof(x)), i)
+    bitindex(N, UInt64, i) + offset(x)
 end
 
 @inline function extract_encoded_element(x::SeqOrView, i::Integer)
@@ -24,9 +24,9 @@ end
 end
 
 # More efficient due to copyto!
-function Base.getindex(seq::LongSequence, part::AbstractUnitRange{<:Integer})
+function Base.getindex(seq::SeqOrView, part::AbstractUnitRange{<:Integer})
 	@boundscheck checkbounds(seq, part)
-	newseq = typeof(seq)(undef, length(part))
+	newseq = similar(seq, length(part))
 	return copyto!(newseq, 1, seq, first(part), length(part))
 end
 
@@ -40,7 +40,7 @@ function Base.setindex!(
     @boundscheck if length(other) != length(locs)
         throw(DimensionMismatch("Attempt to assign $(length(locs)) values to $(length(seq)) destinations"))
     end
-    return copyto!(seq, locs.start, other, 1, length(locs))
+    return copyto!(seq, first(locs), other, 1, length(locs))
 end
 
 @inline function encoded_setindex!(

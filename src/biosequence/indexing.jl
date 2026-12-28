@@ -45,7 +45,7 @@ end
 
 Base.@propagate_inbounds function Base.getindex(x::BioSequence, bools::AbstractVector{Bool})
     @boundscheck checkbounds(x, bools)
-    res = typeof(x)(undef, count(bools))
+    res = similar(x, count(bools))
     ind = 0
     @inbounds for i in eachindex(bools)
         if bools[i]
@@ -59,7 +59,7 @@ end
 Base.@propagate_inbounds function Base.getindex(x::BioSequence, i::AbstractVector{<:Integer})
     @boundscheck checkbounds(x, i)
     isempty(i) && return empty(x)
-    res = typeof(x)(undef, length(i))
+    res = similar(x, length(i))
     @inbounds for ind in eachindex(res)
         res[ind] = x[i[ind]]
     end

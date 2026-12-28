@@ -69,24 +69,23 @@ RNAAlphabet
 AminoAcidAlphabet
 ```
 
-## Long Sequences
+## Owning sequences
+
+Use `LongSequence` when the length is known. Use `ResizableSeq` when building
+a sequence incrementally or removing symbols in place. Both types own their
+storage and allow symbol assignment.
 
 ```@docs
 LongSequence
+ResizableSeq
 ```
 
 ## Sequence views
 
-Similar to how Julia's `Base` offers views of array objects, BioSequences offers views of
-`LongSequence`s—the `LongSubSeq{A<:Alphabet}`.
+```@docs
+LongSubSeq
+```
 
-Conceptually, a `LongSubSeq{A}` is similar to a `LongSequence{A}`, but instead of storing
-its own data, it refers to the data of a `LongSequence`. Modifying the `LongSequence`
-will be reflected in the view, and vice versa. If the underlying `LongSequence`
-is truncated, the behaviour of a view is undefined. For the same reason,
-some operations are not supported for views, such as resizing.
-
-The purpose of `LongSubSeq` is that, since it only contains a pointer to the
-underlying array, an offset, and a length, it is much lighter than `LongSequence`s,
-and will be stack-allocated on Julia 1.5 and newer. Thus, the user may construct
-millions of views without major performance implications.
+Slicing and `copy` preserve the type of either owning sequence. For a view
+they produce an independent `LongSequence`. Use `view`, `@view` or `@views`
+to share storage, including when taking a view of another view.

@@ -44,16 +44,17 @@ DNA_A
 !!! note
     Some types can be indexed using integers but not using ranges.
 
-For `LongSequence` types, indexing a sequence by range creates a copy of the
+For all three built-in sequence types, indexing a sequence by range creates a copy of the
 original sequence, similar to `Array` in Julia's `Base` library. If you find yourself
 slowed down by the allocation of these subsequences, consider using a sequence view
 instead.
 
 ## Modifying sequences
 
-In addition to `setindex!`, many other modifying operations are possible for
-biological sequences such as `push!`, `pop!`, and `insert!`, which should be
-familiar to anyone who has used arrays.
+Use `ResizableSeq` for operations that change the length. It supports
+efficient growth at either end with `push!`, `pushfirst!`, `append!` and
+`prepend!`. Fixed-length sequences and views support symbol assignment
+and transformations that preserve length, such as `reverse!`.
 
 ```@docs
 push!(::BioSequences.BioSequence, ::Any)
@@ -63,7 +64,7 @@ popfirst!(::BioSequences.BioSequence)
 insert!(::BioSequences.BioSequence, ::Integer, ::Any)
 deleteat!(::BioSequences.BioSequence, ::Integer)
 append!(::BioSequences.BioSequence, ::BioSequences.BioSequence)
-resize!(::BioSequences.LongSequence, ::Integer)
+resize!(::BioSequences.ResizableSeq, ::Integer)
 empty!(::BioSequences.BioSequence)
 spliceinto!(::BioSequence, ::Integer, ::Any)
 spliceinto!(::BioSequence, ::UnitRange, ::Any)
@@ -72,7 +73,7 @@ spliceinto!(::BioSequence, ::UnitRange, ::Any)
 Here are some examples:
 
 ```jldoctest
-julia> seq = dna"ACG"
+julia> seq = ResizableSeq(dna"ACG")
 3nt DNA Sequence:
 ACG
 

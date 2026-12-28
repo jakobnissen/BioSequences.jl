@@ -340,45 +340,45 @@ function translate(ntseq::SeqOrView;
     allow_ambiguous_codons::Bool = true,
     alternative_start::Bool = false
 )
-    len = div((length(ntseq) % UInt) * 11, 32)
+    len = div(length(ntseq), 3)
     translate!(LongAA(undef, len), ntseq; code = code,
     allow_ambiguous_codons = allow_ambiguous_codons, alternative_start = alternative_start)
 end
 
 """
     translate!(
-        aaseq::LongAA,
-        seq::Union{LongSequence, LongSubSeq};
+        aaseq::SeqOrView{AminoAcidAlphabet},
+        seq::SeqOrView;
         code::BioSequences.GeneticCode=BioSequences.standard_genetic_code,
         allow_ambiguous_codons::Bool=true,
         alternative_start::Bool=false
     ) -> aaseq
 
-Translate a nucleotide sequence in-place into `aaseq`, resizing `aaseq` to fit,
+Translate a nucleotide sequence in-place into `aaseq`, resizing a `ResizableSeq` to fit,
 and return `aaseq`.
 
 # Examples
 ```jldoctest
-julia> translate!(aa"", dna"TCTACACCCTAG")
+julia> translate!(ResizableSeq(aa""), dna"TCTACACCCTAG")
 4aa Amino Acid Sequence:
 STP*
 
-julia> translate!(aa"", dna"TA")
+julia> translate!(ResizableSeq(aa""), dna"TA")
 ERROR: LongRNA length is not divisible by three. Cannot translate.
 [...]
 
-julia> translate!(aa"", dna"A-A")
+julia> translate!(ResizableSeq(aa""), dna"A-A")
 ERROR: Cannot translate nucleotide sequences with gaps.
 [...]
 
-julia> translate!(aa"", dna"AAAACWGCSWTARACADA"; alternative_start=true)
+julia> translate!(ResizableSeq(aa""), dna"AAAACWGCSWTARACADA"; alternative_start=true)
 6aa Amino Acid Sequence:
 MTAJBX
 ```
 
 # Extended help
 
-`seq` must be either `LongSequence` or `LongSubSeq`
+`seq` must be a `LongSequence`, `ResizableSeq` or `LongSubSeq`
 with an alphabet of either `DNAAlphabet` or `RNAAlphabet`.
 
 Translation is done using genetic code `code`, which defaults to the standard
@@ -397,7 +397,7 @@ If `allow_ambiguous_codons` is not set, ambiguous codons will cause an error.
 If `alternative_start` is set, the leading methionine will be set to `AA_M`, no
 matter the starting codon or the code.
 """
-function translate!(aaseq::LongAA,
+function translate!(aaseq::SeqOrView{AminoAcidAlphabet},
     ntseq::SeqOrView{<:NucleicAcidAlphabet{2}};
     code::GeneticCode = standard_genetic_code,
     allow_ambiguous_codons::Bool = true,
@@ -405,7 +405,7 @@ function translate!(aaseq::LongAA,
 )
     n_aa, remainder = divrem(length(ntseq) % UInt, 3)
     iszero(remainder) || error("LongRNA length is not divisible by three. Cannot translate.")
-    resize!(aaseq, n_aa)
+    fit_length!(aaseq, n_aa)
     @inbounds for i in 1:n_aa
         a = ntseq[3i-2]
         b = ntseq[3i-1]
@@ -417,7 +417,7 @@ function translate!(aaseq::LongAA,
     aaseq
 end
 
-function translate!(aaseq::LongAA,
+function translate!(aaseq::SeqOrView{AminoAcidAlphabet},
     ntseq::SeqOrView{<:NucleicAcidAlphabet{4}};
     code::GeneticCode = standard_genetic_code,
     allow_ambiguous_codons::Bool = true,
@@ -425,7 +425,7 @@ function translate!(aaseq::LongAA,
 )
     n_aa, remainder = divrem(length(ntseq) % UInt, 3)
     iszero(remainder) || error("LongRNA length is not divisible by three. Cannot translate.")
-    resize!(aaseq, n_aa)
+    fit_length!(aaseq, n_aa)
     @inbounds for i in 1:n_aa
         a = reinterpret(RNA, ntseq[3i-2])
         b = reinterpret(RNA, ntseq[3i-1])

@@ -1,0 +1,105 @@
+@testset "Ownership and offsets" begin
+    fixed = LongDNA{4}("ACGT"^30)
+    res = ResizableSeq(fixed)
+    @test BioSequences.offset(fixed) === 0
+    @test !applicable(resize!, fixed, 1)
+    @test_throws ArgumentError deleteat!(fixed, 1)
+    @test_throws ArgumentError filter!(!isgap, fixed)
+    @test_throws DimensionMismatch copy!(fixed, dna"C")
+    @test fixed == res
+    popfirst!(res)
+    @test BioSequences.offset(res) == 4
+    sub = view(view(res, 10:100), 10:80)
+    @test sub == fixed[20:90]
+    @test BioSequences.offset(sub) == 12
+    @test findall(DNA_A, sub, 3:12) == [6, 10]
+    for (x, T) in ((fixed, LongDNA{4}), (res, typeof(res)), (sub, LongDNA{4}))
+        for y in (copy(x), x[:], x[1:end], x[eachindex(x)], x[trues(length(x))])
+            @test y isa T
+            @test y == x
+            y[1] = DNA_N
+            @test x[1] != DNA_N
+        end
+        @test view(x, :) isa LongSubSeq
+        @test x[1:0] isa T
+        @test isempty(view(x, length(x)+1:length(x)))
+        @test reverse_complement(x) isa T
+        @test filter(!isgap, x) isa T
+        @test x^2 isa T
+    end
+    sub[1] = DNA_N
+    @test res[19] == DNA_N
+    @test fixed[20] == DNA_T
+    before = copy(sub)
+    resize!(res, 10000)
+    res[19] = DNA_A
+    @test sub == before
+    @test_throws ArgumentError resize!(res, 1 << 58)
+    @test isempty(resize!(res, 0, true))
+
+    x = copy(fixed)
+    copyto!(view(x, 21:100), view(x, 2:81))
+    @test x[21:100] == fixed[2:81]
+    copy!(view(x, 17:20), "AAAA")
+    @test x[16:21] == dna"TAAAAC"
+    @test translate!(ResizableSeq(aa""), ResizableSeq(dna"ATG")) == aa"M"
+end
+
+@testset "Growth at both ends" begin
+    for A in (DNAAlphabet{2}, RNAAlphabet{4}, AminoAcidAlphabet)
+        seq = ResizableSeq{A}()
+        ref = eltype(seq)[]
+        letters = collect(LongSequence{A}("ACG"))
+        for i in 1:150
+            x = letters[mod1(i, 3)]
+            pushfirst!(seq, x)
+            pushfirst!(ref, x)
+            push!(seq, first(letters))
+            push!(ref, first(letters))
+            @test collect(seq) == ref
+        end
+        for i in 1:99
+            @test popfirst!(seq) == popfirst!(ref)
+            @test seq == LongSequence{A}(ref)
+        end
+        prepend!(seq, "ACG")
+        prepend!(ref, letters)
+        prepend!(seq, seq)
+        prepend!(ref, copy(ref))
+        append!(seq, seq)
+        append!(ref, copy(ref))
+        @test collect(seq) == ref
+        resize!(seq, length(seq), true)
+        @test collect(seq) == ref
+        @test BioSequences.offset(seq) == 0
+    end
+end
+
+@testset "Partial word ending at a word boundary" begin
+    for A in (DNAAlphabet{2}, DNAAlphabet{4}, AminoAcidAlphabet)
+        seq = ResizableSeq{A}("ACG"^12)
+        n = BioSequences.symbols_per_data_element(seq)
+        resize!(seq, n)
+        for i in 1:n
+            v = view(seq, i:n)
+            @test findlast(==(seq[n]), v) == length(v)
+            @test count(==(seq[n]), v) == count(==(seq[n]), collect(v))
+        end
+        popfirst!(seq)
+        @test findlast(==(seq[end]), seq) == length(seq)
+    end
+end
+
+@testset "Shared algorithms" begin
+    s = ResizableSeq(dna"NNNNNN")
+    v = view(s, 2:5)
+    rand!(v)
+    @test all(iscertain, v)
+    @test s[1] == s[end] == DNA_N
+    @test seqmatrix([v], :seq)[:, 1] == collect(v)
+    @test majorityvote([v, v]) == v
+    @test majorityvote([s, s]) isa typeof(s)
+    @test copy!(s, dna"AA") === s
+    @test join!(s, (dna"C", dna"GT")) == dna"CGT"
+    @test_throws DimensionMismatch join!(dna"AA", (dna"CCC",))
+end

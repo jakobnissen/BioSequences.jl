@@ -52,7 +52,7 @@ using PrecompileTools
     for seq in seqs
         seq[[true, false, true, true, false]]
         seq[collect(2:3)]
-        ungap!(seq)
+        ungap!(ResizableSeq(seq))
     end
 
     # Nucleotide

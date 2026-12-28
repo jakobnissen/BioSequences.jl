@@ -1,6 +1,7 @@
+fit_length!(dst::BioSequence, len::Integer) = resize!(dst, len)
 
 function Base.copy!(dst::BioSequence, src::BioSequence)
-    resize!(dst, length(src))
+    fit_length!(dst, length(src))
     copyto!(dst, src)
 end
 

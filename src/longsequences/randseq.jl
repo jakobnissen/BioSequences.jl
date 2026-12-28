@@ -95,8 +95,8 @@ Base.rand(sp::SamplerWeighted) = rand(default_rng(), sp)
 
 ###################### Generic longsequence methods ############################
 # If no RNG is passed, use the global one
-Random.rand!(seq::LongSequence) = rand!(default_rng(), seq)
-Random.rand!(seq::LongSequence, sp::Sampler) = rand!(default_rng(), seq, sp)
+Random.rand!(seq::SeqOrView) = rand!(default_rng(), seq)
+Random.rand!(seq::SeqOrView, sp::Sampler) = rand!(default_rng(), seq, sp)
 randseq(A::Alphabet, len::Integer) = randseq(default_rng(), A, len)
 randseq(A::Alphabet, sp::Sampler, len::Integer) = randseq(default_rng(), A, sp, len)
 randdnaseq(len::Integer) = randdnaseq(default_rng(), len)
@@ -150,10 +150,19 @@ end
 # to instantiate a sampler, and can use random bitpatterns
 Random.rand!(rng::AbstractRNG, seq::LongSequence{A}) where A = rand!(rng, iscomplete(A()), seq)
 
+# Draw individual symbols for offset sequences to preserve neighboring bits.
+function Random.rand!(rng::AbstractRNG, seq::OffsetSeq)
+    return rand!(rng, seq, SamplerUniform(symbols(Alphabet(seq))))
+end
+
+Random.rand!(rng::AbstractRNG, seq::OffsetSeq{AminoAcidAlphabet}) = rand!(rng, seq, DefaultAASampler)
+Random.rand!(rng::AbstractRNG, seq::OffsetSeq{<:DNAAlphabet}) = rand!(rng, seq, SamplerUniform(dna"ACGT"))
+Random.rand!(rng::AbstractRNG, seq::OffsetSeq{<:RNAAlphabet}) = rand!(rng, seq, SamplerUniform(rna"ACGU"))
+
 ####################### Implementations #######################################
 
 # If given a sampler explicitly, just draw from that
-function Random.rand!(rng::AbstractRNG, seq::LongSequence, sp::Sampler)
+function Random.rand!(rng::AbstractRNG, seq::SeqOrView, sp::Sampler)
     @inbounds for i in eachindex(seq)
         letter = rand(rng, sp)
         seq[i] = letter

@@ -47,6 +47,7 @@ end
     include("longsequences/hashing.jl")
     include("longsequences/iteration.jl")
     include("longsequences/mutability.jl")
+    include("longsequences/resizable.jl")
     include("longsequences/print.jl")
     include("longsequences/transformations.jl")
     include("longsequences/predicates.jl")

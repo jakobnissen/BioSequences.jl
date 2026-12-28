@@ -1,33 +1,85 @@
-###
-### LongSequence specific specializations of src/biosequence/transformations.jl
-###
-
-"""
-    resize!(seq, size, [force::Bool=false])
-
-Resize a biological sequence `seq` to a given `size`. Does not resize the underlying data
-array unless the new size does not fit. If `force`, always resize the underlying data array.
-
-Note that resizing to a larger size and then loading from uninitialized positions
-is not allowed and may cause undefined behaviour.
-Make sure to always fill any uninitialized biosymbols after resizing.
-"""
-function Base.resize!(seq::LongSequence{A}, size::Integer, force::Bool=false) where {A}
-    if size < 0
-        throw(ArgumentError("size must be non-negative"))
-    else
-        if force | (seq_data_len(A, size) > seq_data_len(A, length(seq)))
-            resize!(seq.data, seq_data_len(A, size))
-        end
-        seq.len = size
-        return seq
-    end
+# Keep spare words on both sides so growth at either end is amortized O(1).
+# The old Memory stays alive as long as any outstanding view references it.
+function reallocate!(seq::ResizableSeq{A}, len::Int, front::Int, force::Bool) where A
+    words = seq_data_len(A, len)
+    spare = force ? 0 : max(1, words ÷ 2)
+    mem = Memory{UInt64}(undef, words + 2spare)
+    data = iszero(spare) ? RefVector(mem) : RefVector(memoryref(mem, spare + 1))
+    tmp = ResizableSeq{A}(data, pack_length(len, 0))
+    copyto!(tmp, front + 1, seq, 1, min(length(seq), len))
+    seq.data = tmp.data
+    seq.len_offset = tmp.len_offset
+    return seq
 end
 
-# A view may mutate its elements, but cannot change its length.  Reject length-
-# changing operations before the generic `filter!` implementation compacts data.
-function Base.filter!(f, seq::LongSubSeq)
-    throw(ArgumentError("filter! cannot change the length of a LongSubSeq; use filter instead"))
+"""
+    resize!(seq::ResizableSeq, len, force=false)
+
+Change the length of `seq`, retaining capacity unless `force` is true.
+Initialize newly added positions before reading them.
+"""
+function Base.resize!(seq::ResizableSeq, len::Integer, force::Bool=false)
+    packed = pack_length(len, offset(seq))
+    capacity = length(seq.data) * symbols_per_data_element(seq)
+    if force || len > capacity - div(offset(seq), bits_per_symbol(seq))
+        return reallocate!(seq, Int(len), 0, force)
+    end
+    seq.len_offset = packed
+    return seq
+end
+
+function grow_front!(seq::ResizableSeq, n::Int)
+    len = length(seq) + n
+    len <= LENGTH_MASK || throw(ArgumentError("sequence too long"))
+    mem = parent(seq.data)
+    bps = bits_per_symbol(seq)
+    words, symbols = fldmod(div(offset(seq), bps) - n, symbols_per_data_element(seq))
+    off = symbols * bps
+    start = first(only(parentindices(seq.data))) + words
+    start < 1 && return reallocate!(seq, len, n, false)
+    packed = pack_length(len, off)
+    seq.data = RefVector(memoryref(mem, start))
+    seq.len_offset = packed
+    return seq
+end
+
+function Base.pushfirst!(seq::ResizableSeq, x)
+    code = encode(Alphabet(seq), convert(eltype(seq), x))
+    grow_front!(seq, 1)
+    encoded_setindex!(seq, code, 1)
+    return seq
+end
+
+function Base.popfirst!(seq::ResizableSeq)
+    isempty(seq) && throw(ArgumentError("sequence must be non-empty"))
+    x = first(seq)
+    rest = view(seq, 2:length(seq))
+    seq.data = rest.data
+    seq.len_offset = rest.len_offset
+    return x
+end
+
+function Base.prepend!(seq::ResizableSeq, other)
+    src = other === seq ? view(seq, :) : other
+    n = length(src)
+    iszero(n) && return seq
+    grow_front!(seq, n)
+    return copyto!(seq, 1, src, 1, n)
+end
+
+# Reject operations that would otherwise move symbols before trying to resize.
+Base.deleteat!(seq::FixedSeq, i::Integer) = deleteat!(seq, i:i)
+function Base.deleteat!(seq::FixedSeq, i::UnitRange{<:Integer})
+    throw(ArgumentError("deleteat! requires a resizable sequence"))
+end
+
+function Base.filter!(f, seq::FixedSeq)
+    throw(ArgumentError("filter! requires a resizable sequence"))
+end
+
+function Base.filter(f, seq::FixedSeq{A}) where A
+    tmp = filter!(f, ResizableSeq(seq))
+    return LongSequence{A}(tmp.data, length(tmp))
 end
 
 """
@@ -86,7 +138,7 @@ end
     iszero(offs) && return seq
     rshift = offs
     lshift = 64 - rshift
-    len = length(seq.data)
+    len = seq_data_len(seq)
     @inbounds if !iszero(lshift)
         this = seq.data[1]
         for i in 1:len-1
@@ -101,7 +153,7 @@ end
 
 # Reverse chunks in data vector and each symbol within a chunk. Chunks may have nonzero
 # offset after use, so use zero_offset!
-@inline function reverse_data!(pred, data::Vector{UInt64}, len::UInt, B::BT) where {
+@inline function reverse_data!(pred, data::RefVector{UInt64}, len::UInt, B::BT) where {
     BT <: Union{BitsPerSymbol{2}, BitsPerSymbol{4}, BitsPerSymbol{8}}}
     @inbounds @simd ivdep for i in 1:len >>> 1
         data[i], data[len-i+1] = pred(reversebits(data[len-i+1], B)), pred(reversebits(data[i], B))
@@ -111,7 +163,7 @@ end
     end
 end
 
-@inline function reverse_data_copy!(pred, dst::Vector{UInt64}, src::Vector{UInt64}, len::UInt,
+@inline function reverse_data_copy!(pred, dst::RefVector{UInt64}, src::RefVector{UInt64}, len::UInt,
     B::BT) where {BT <: Union{BitsPerSymbol{2}, BitsPerSymbol{4}, BitsPerSymbol{8}}}
     @inbounds @simd for i in eachindex(dst)
         dst[i] = pred(reversebits(src[len - i + 1], B))
@@ -125,13 +177,13 @@ Complement the biological sequence `seq` in place.
 """
 function complement!(seq::LongSequence{A}) where {A<:NucleicAcidAlphabet}
     seqdata = seq.data
-    @inbounds for i in eachindex(seqdata)
+    @inbounds for i in 1:seq_data_len(seq)
         seqdata[i] = complement_bitpar(seqdata[i], Alphabet(seq))
     end
     return seq
 end
 
-function complement!(s::LongSubSeq{A}) where {A <: NucleicAcidAlphabet}
+function complement!(s::OffsetSeq{A}) where {A <: NucleicAcidAlphabet}
     bps = bits_per_symbol(A())
     bi = firstbitindex(s)
     i = 1
@@ -165,13 +217,4 @@ function reverse_complement(seq::LongSequence{<:NucleicAcidAlphabet})
     pred = x -> complement_bitpar(x, Alphabet(seq))
     reverse_data_copy!(pred, cp.data, seq.data, seq_data_len(seq) % UInt, BitsPerSymbol(seq))
     return zero_offset!(cp)
-end
-
-function Random.shuffle!(seq::LongSequence)
-    # Fisher-Yates shuffle
-    @inbounds for i in 1:lastindex(seq) - 1
-        j = rand(i:lastindex(seq))
-        seq[i], seq[j] = seq[j], seq[i]
-    end
-    return seq
 end

@@ -1,5 +1,6 @@
 ```@meta
 CurrentModule = BioSequences
+DocTestFilters = [r"LongSequence\{DNAAlphabet\{4\}\}|LongDNA\{4\}"]
 DocTestSetup = quote
     using BioSequences
 end

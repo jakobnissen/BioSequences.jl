@@ -67,7 +67,7 @@
     end
 
     @testset "resize!" begin
-        seq = dna""
+        seq = ResizableSeq(dna"")
         resize!(seq, 100)
         @test length(seq) == 100
         resize!(seq, 200)
@@ -81,45 +81,45 @@
     end
 
     @testset "empty!" begin
-        seq = dna"ACG"
+        seq = ResizableSeq(dna"ACG")
         @test empty!(seq) == dna""
         @test length(seq) == 0
     end
 
     @testset "push!" begin
-        seq = dna""
+        seq = ResizableSeq(dna"")
         @test push!(seq, DNA_A) == dna"A"
         @test push!(seq, DNA_C) == dna"AC"
         @test seq == dna"AC"
     end
 
     @testset "pushfirst!" begin
-        seq = dna""
+        seq = ResizableSeq(dna"")
         @test pushfirst!(seq, DNA_A) == dna"A"
         @test pushfirst!(seq, DNA_C) == dna"CA"
         @test seq == dna"CA"
     end
 
     @testset "pop!" begin
-        seq = dna"ACGT"
+        seq = ResizableSeq(dna"ACGT")
         @test pop!(seq) === DNA_T
         @test seq == dna"ACG"
         @test pop!(seq) === DNA_G
         @test seq == dna"AC"
-        @test_throws ArgumentError pop!(dna"")
+        @test_throws ArgumentError pop!(ResizableSeq(dna""))
     end
 
     @testset "popfirst!" begin
-        seq = dna"ACGT"
+        seq = ResizableSeq(dna"ACGT")
         @test popfirst!(seq) === DNA_A
         @test seq == dna"CGT"
         @test popfirst!(seq) === DNA_C
         @test seq == dna"GT"
-        @test_throws ArgumentError popfirst!(dna"")
+        @test_throws ArgumentError popfirst!(ResizableSeq(dna""))
     end
 
     @testset "insert!" begin
-        seq = dna"ACGT"
+        seq = ResizableSeq(dna"ACGT")
         @test insert!(seq, 2, DNA_G) == dna"AGCGT"
         @test insert!(seq, 5, DNA_A) == dna"AGCGAT"
         @test insert!(seq, 1, 'G') == dna"GAGCGAT"
@@ -137,12 +137,12 @@
                 return s
             end
 
-            seq = dna"TAGTGCA"
+            seq = ResizableSeq(dna"TAGTGCA")
             @test spliceinto!(seq, 2, "CA") === seq
             @test seq == dna"TCAAGTGCA"
 
             str = "ATGTGCTCGTGTCGTGATAGTGAGTAGTAGTCGTAGTAGTGATTGCTGTAGTA"
-            seq = LongDNA{2}(str)
+            seq = ResizableSeq(LongDNA{2}(str))
 
             @test_throws BoundsError spliceinto!(seq, 0, "CA")
             @test_throws BoundsError spliceinto!(seq, -1, "CA")
@@ -172,12 +172,12 @@
                 return seq
             end
 
-            seq = dna"ATGTCGTGA"
+            seq = ResizableSeq(dna"ATGTCGTGA")
             @test spliceinto!(seq, 2:2, "CA") === seq
             @test seq == dna"ACAGTCGTGA"
 
             str = "ATGTGCTCGTGTCGTGATAGTGAGTAGTAGTCGTAGTAGTGATTGCTGTAGTA"
-            seq = LongDNA{2}(str)
+            seq = ResizableSeq(LongDNA{2}(str))
 
             @test_throws ArgumentError spliceinto!(seq, 0:-1, "CA")
             @test_throws ArgumentError spliceinto!(seq, 1:0, "CA")
@@ -205,18 +205,18 @@
     end
 
     @testset "deleteat!" begin
-        seq = dna"ACGT"
+        seq = ResizableSeq(dna"ACGT")
         @test deleteat!(seq, 1) == dna"CGT"
         @test deleteat!(seq, 2) == dna"CT"
         @test_throws BoundsError deleteat!(seq, 10)
 
-        seq = dna"ACGTACGT"
+        seq = ResizableSeq(dna"ACGTACGT")
         @test deleteat!(seq, 3:5) == dna"ACCGT"
         @test_throws BoundsError deleteat!(seq, 10:12)
     end
 
     @testset "append!" begin
-        seq = dna""
+        seq = ResizableSeq(dna"")
         @test append!(seq, dna"A") == dna"A"
         @test append!(seq, dna"ACG") == dna"AACG"
     end

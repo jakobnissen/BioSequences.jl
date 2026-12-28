@@ -22,25 +22,18 @@ whenever the code where the macro is placed is run.
 See also: [`@aa_str`](@ref), [`@rna_str`](@ref)
 
 # Examples
-In the example below, the static sequence is created once, at parse time, NOT
-when the function `f` is run. This means it is the _same_ sequence that is
-repeatedly appended to.
+A static literal shares storage across calls. A dynamic literal gives each
+call independent storage.
 ```jldoctest
 julia> f() = dna"TAG";
 
-julia> string(push!(f(), DNA_A)) # NB: Mutates static sequence!
-"TAGA"
+julia> f()[1] = DNA_A; String(f())
+"AAG"
 
-julia> string(push!(f(), DNA_A))
-"TAGAA"
+julia> g() = dna"TAG"d;
 
-julia> f() = dna"TAG"d; # dynamically make a sequence
-
-julia> string(push!(f(), DNA_A))
-"TAGA"
-
-julia> string(push!(f(), DNA_A))
-"TAGA"
+julia> g()[1] = DNA_A; String(g())
+"TAG"
 ```
 """
 macro dna_str(seq, flag)

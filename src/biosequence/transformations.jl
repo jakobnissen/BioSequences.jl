@@ -48,7 +48,7 @@ index `i`. Returns the mutated `seq`.
 
 # Examples
 ```jldoctest
-julia> seq = dna"ATGCA"
+julia> seq = ResizableSeq(dna"ATGCA")
 5nt DNA Sequence:
 ATGCA
 
@@ -75,7 +75,7 @@ and the symbols that were previously there are moved to the right.
 
 # Examples
 ```jldoctest
-julia> seq = dna"TAGTGCA";
+julia> seq = ResizableSeq(dna"TAGTGCA");
 
 julia> spliceinto!(seq, 3, "CAGGA")
 12nt DNA sequence:
@@ -105,7 +105,7 @@ potentially empty spans, check if the span is empty, and if so use `spliceinto(s
 
 # Examples
 ```jldoctest
-julia> seq = dna"TAGTGCA";
+julia> seq = ResizableSeq(dna"TAGTGCA");
 
 julia> spliceinto!(seq, 3:5, "CAGGA")
 9nt DNA sequence:
@@ -171,8 +171,10 @@ Add a biological sequence `other` onto the end of biological sequence `seq`.
 Modifies and returns `seq`.
 """
 function Base.append!(seq::BioSequence, other)
-    resize!(seq, length(seq) + length(other))
-    copyto!(seq, lastindex(seq) - length(other) + 1, other, 1, length(other))
+    start = length(seq) + 1
+    n = length(other)
+    resize!(seq, length(seq) + n)
+    copyto!(seq, start, other, 1, n)
     return seq
 end
 

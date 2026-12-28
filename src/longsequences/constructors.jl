@@ -19,14 +19,8 @@ end
 ###
 ### Conversion
 ###
-Base.convert(::Type{T}, seq::T) where {T <: LongSequence} = seq
-Base.convert(::Type{T}, seq::T) where {T <: LongSequence{<:NucleicAcidAlphabet}} = seq
-
-function Base.convert(::Type{T}, seq::LongSequence{<:NucleicAcidAlphabet}) where
-         {T<:LongSequence{<:NucleicAcidAlphabet}}
-    return T(seq)
-end
-
+Base.convert(::Type{T}, seq::T) where {T <: SeqOrView} = seq
+Base.convert(::Type{T}, seq::SeqOrView) where {T <: SeqOrView} = T(seq)
 
 @inline seq_data_len(s::LongSequence{A}) where A = seq_data_len(A, length(s))
 
@@ -39,15 +33,21 @@ function LongSequence{A}(::UndefInitializer, len::Integer) where {A<:Alphabet}
     if len < 0
         throw(ArgumentError("len must be non-negative"))
     end
-    return LongSequence{A}(Vector{UInt64}(undef, seq_data_len(A, len)), UInt(len))
+    return LongSequence{A}(RefVector{UInt64}(undef, seq_data_len(A, Int(len))), Int(len))
+end
+
+function ResizableSeq{A}(::UndefInitializer, len::Integer) where {A <: Alphabet}
+    packed = pack_length(len, 0)
+    return ResizableSeq{A}(RefVector{UInt64}(undef, seq_data_len(A, Int(len))), packed)
 end
 
 # Generic constructor
-function LongSequence{A}(it) where {A <: Alphabet}
+function (::Type{T})(it) where {A, T <: OwnedSeq{A}}
     len = length(it)
-    data = Vector{UInt64}(undef, seq_data_len(A, len))
+    seq = T(undef, len)
+    data = seq.data
     bits = zero(UInt)
-    bitind = bitindex(BitsPerSymbol(A()), encoded_data_eltype(LongSequence{A}), 1)
+    bitind = bitindex(BitsPerSymbol(A()), UInt64, 1)
     @inbounds for x in it
         xT = convert(eltype(A), x)
         enc = encode(A(), xT)
@@ -59,11 +59,11 @@ function LongSequence{A}(it) where {A <: Alphabet}
         bitind = nextposition(bitind)
     end
     iszero(offset(bitind)) || (data[index(bitind)] = bits)
-    LongSequence{A}(data, len % UInt)
+    return seq
 end
 
-Base.empty(::Type{T}) where {T <: LongSequence} = T(UInt[], UInt(0))
-(::Type{T})() where {T <: LongSequence} = empty(T)
+Base.empty(::Type{T}) where {T <: OwnedSeq} = T(undef, 0)
+(::Type{T})() where {T <: OwnedSeq} = empty(T)
 
 # Constructors from other sequences
 # TODO: Remove this method, since the user can just slice
@@ -73,40 +73,96 @@ function LongSequence(seq::BioSequence{A}) where {A <: Alphabet}
     return LongSequence{A}(seq)
 end
 
-LongSequence{A}(seq::LongSequence{A}) where {A <: Alphabet} = copy(seq)
+ResizableSeq(seq::BioSequence{A}) where A = ResizableSeq{A}(seq)
 
-function (::Type{T})(seq::LongSequence{<:NucleicAcidAlphabet{N}}) where
-         {N, T<:LongSequence{<:NucleicAcidAlphabet{N}}}
-    return T(seq.data[1:seq_data_len(seq)], seq.len)
+function (::Type{T})(seq::SeqOrView{A}) where {A, T <: OwnedSeq{A}}
+    return copyto!(T(undef, length(seq)), seq)
+end
+
+function (::Type{T})(seq::SeqOrView{<:NucleicAcidAlphabet{N}}) where
+         {N, T <: OwnedSeq{<:NucleicAcidAlphabet{N}}}
+    return copyto!(T(undef, length(seq)), seq)
+end
+
+function (::Type{T})(seq::SeqOrView{<:NucleicAcidAlphabet{2}}) where
+         {T<:OwnedSeq{<:NucleicAcidAlphabet{4}}}
+    res = T(undef, length(seq))
+    v = res.data
+    (it, (ch, rm)) = iter_chunks(seq)
+    i = 1
+    for chunk in it
+        @inbounds v[i] = two_to_four_bits(chunk % UInt32)
+        @inbounds v[i + 1] = two_to_four_bits((chunk >> 32) % UInt32)
+        i += 2
+    end
+    mask = UInt64(1) << (rm & 63) - 1
+    ch &= mask
+    rm = Int(rm)
+    while rm > 0
+        @inbounds v[i] = two_to_four_bits(ch % UInt32)
+        ch >>= 32
+        rm -= 32
+        i += 1
+    end
+    res
+end
+
+function (::Type{T})(seq::SeqOrView{<:NucleicAcidAlphabet{4}}) where
+         {T<:OwnedSeq{<:NucleicAcidAlphabet{2}}}
+    # Throw an error if the sequence contains gaps or ambiguous nucleotides.
+    if count(iscertain, seq) != length(seq)
+        throw(EncodeError(Alphabet(T), first(Iterators.filter(!iscertain, seq))))
+    end
+    res = T(undef, length(seq))
+    v = res.data
+    (it, (ch, rm)) = iter_chunks(seq)
+    i = 1
+    new_chunk = zero(UInt)
+    shift = 0
+    for chunk in it
+        new_chunk |= (four_to_two_bits(chunk) % UInt64) << (shift & 63)
+        shift ⊻= 32
+        if iszero(shift)
+            @inbounds v[i] = new_chunk
+            new_chunk ⊻= new_chunk
+            i += 1
+        end
+    end
+    if !iszero(rm) || !iszero(shift)
+        mask = UInt64(1) << (rm & 63) - 1
+        new_chunk |= (four_to_two_bits(ch & mask) % UInt64) << (shift & 63)
+        @inbounds v[i] = new_chunk
+    end
+    res
 end
 
 # Constructors from strings
-function LongSequence{A}(s::Union{String, SubString{String}}) where {A<:Alphabet}
-    return LongSequence{A}(s, codetype(A()))
+function (::Type{T})(s::Union{String, SubString{String}}) where {A, T <: OwnedSeq{A}}
+    return T(s, codetype(A()))
 end
 
 # Generic method for String/Substring.
-function LongSequence{A}(s::Union{String, SubString{String}}, ::AlphabetCode) where {A<:Alphabet}
+function (::Type{T})(s::Union{String, SubString{String}}, ::AlphabetCode) where {A, T <: OwnedSeq{A}}
     len = length(s)
-    seq = LongSequence{A}(undef, len)
+    seq = T(undef, len)
     return copyto!(seq, 1, s, 1, len)
 end
 
-function LongSequence{A}(s::Union{String, SubString{String}}, ::AsciiAlphabet) where {A<:Alphabet}
-    seq = LongSequence{A}(undef, ncodeunits(s))
+function (::Type{T})(s::Union{String, SubString{String}}, ::AsciiAlphabet) where {A, T <: OwnedSeq{A}}
+    seq = T(undef, ncodeunits(s))
     return encode_chunks!(seq, 1, codeunits(s), 1, ncodeunits(s))
 end
 
-function LongSequence{A}(
+function (::Type{T})(
     src::Union{AbstractString,AbstractVector{UInt8}},
     part::AbstractUnitRange{<:Integer}=1:length(src)
-) where {A<:Alphabet}
+) where {A, T <: OwnedSeq{A}}
     len = length(part)
-    seq = LongSequence{A}(undef, len)
+    seq = T(undef, len)
     return copyto!(seq, 1, src, first(part), len)
 end
 
-Base.parse(::Type{LongSequence{A}}, seq::AbstractString) where A = LongSequence{A}(seq)
+Base.parse(::Type{T}, seq::AbstractString) where {T <: OwnedSeq} = T(seq)
 
 """
     bioseq(s::Union{AbstractString, AbstractVector{UInt8}}) -> LongSequence

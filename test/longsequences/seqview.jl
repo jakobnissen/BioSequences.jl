@@ -2,7 +2,7 @@
 
 @testset "Construction" begin
 	seq = LongSequence{AminoAcidAlphabet}([AA_A, AA_V, AA_W, AA_Y, AA_H])
-	v1 = LongSubSeq{AminoAcidAlphabet}(seq.data, 2:4)
+	v1 = LongSubSeq{AminoAcidAlphabet}(seq, 2:4)
 	v2 = LongSubSeq(seq, 2:4)
 	v3 = view(seq, 2:4)
 	v4 = @view seq[2:4]
@@ -21,7 +21,7 @@
 
 	@test vv == vv2 == vv3
 	vv[1] = AA_V
-	@test vv == vv2 == vv3
+	@test vv == vv3 != vv2
 
 	@test LongSubSeq{AminoAcidAlphabet}(seq) == view(seq, eachindex(seq))
 

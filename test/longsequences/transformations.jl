@@ -85,7 +85,7 @@
         @test String(seq2) == reverse(dna_complement(seq_string[100:200]))
 
         # Test RC'ing works even with extra data in data buffer
-        seq = ungap!(dna"ACTG-----------CCAG")
+        seq = ungap!(ResizableSeq(dna"ACTG-----------CCAG"))
         @test String(reverse_complement(seq)) == reverse(dna_complement(String(seq)))
 
 	slice = randdnaseq(10)[2:9]
@@ -135,6 +135,7 @@
         @test filter(x -> x == DNA_N, seq) == dna"NN"
         @test filter(x -> x != DNA_N, seq) == dna"ACGTACGT"
         @test seq == dna"ACGTNACGTN"
+        seq = ResizableSeq(seq)
         @test filter!(x -> x != DNA_N, seq) == seq
         @test seq == dna"ACGTACGT"
 
@@ -163,6 +164,7 @@
         @test filter(x -> x == RNA_N, seq) == rna"NN"
         @test filter(x -> x != RNA_N, seq) == rna"ACGUACGU"
         @test seq == rna"ACGUNACGUN"
+        seq = ResizableSeq(seq)
         @test filter!(x -> x != RNA_N, seq) == seq
         @test seq == rna"ACGUACGU"
 
@@ -176,6 +178,7 @@
         @test filter(x -> x == AA_X, seq) == aa"XXX"
         @test filter(x -> x != AA_X, seq) == aa"ARNDCQGHILKMFPTWYVOU"
         @test seq == aa"ARNDCQXGHILKMFPXTWYVOUX"
+        seq = ResizableSeq(seq)
         @test filter!(x -> x != AA_X, seq) == seq
         @test seq == aa"ARNDCQGHILKMFPTWYVOU"
     end

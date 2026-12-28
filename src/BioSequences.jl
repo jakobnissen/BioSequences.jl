@@ -145,6 +145,7 @@ export
     LongRNA,
     LongAA,
     LongSubSeq,
+    ResizableSeq,
 
     # Random
     SamplerUniform,
@@ -193,6 +194,7 @@ export
     seqmatrix,
     majorityvote
 
+using MemoryViews: RefVector
 using BioSymbols
 import Twiddle: enumerate_nibbles,
     count_0000_nibbles,
@@ -312,7 +314,7 @@ Base.findall(f::Function, seq::BioSequence) = collect(search(f, seq; overlap=DEF
 function Base.findall(pat, seq::BioSequence, rng::UnitRange{Int}; overlap::Bool = DEFAULT_OVERLAP)
     v = view(seq, rng)
     itr = search(pat, v; overlap)
-    return map(x->parentindices(v)[1][x], itr)
+    return map(x -> rng[x], itr)
 end
 
 include("workload.jl")

@@ -35,7 +35,7 @@ encoded data type:
 Furthermore, mutable sequences should implement
 * `encoded_setindex!(::T, ::E, ::Integer)`
 * `T(undef, ::Int)`
-* `resize!(::T, ::Int)`
+* For resizable sequences, `resize!(::T, ::Int)`
 
 For compatibility with existing `Alphabet`s, the encoded data eltype must be `UInt`.
 """
@@ -84,7 +84,9 @@ function has_interface(
         if mutable
             encoded_setindex!(seq, e, 1)
             T(undef, 5) isa T || return false
-            isempty(resize!(seq, 0)) || return false
+            if applicable(resize!, seq, 0)
+                isempty(resize!(seq, 0)) || return false
+            end
         end
     catch error
         error isa MethodError && return false
@@ -118,18 +120,19 @@ end
 # Fast path for collection types that can be iterated twice.
 function join!(seq::BioSequence, it::Union{AbstractArray, AbstractSet, Tuple})
     len = sum(joinlen, it, init=0)
-    resize!(seq, len)
+    fit_length!(seq, len)
     _join!(seq, it, len)
 end
 
 """
     join!(seq::BioSequence, iter)
 
-Concatenate all biosequences or biosymbols in `iter` into `seq`, resizing it to fit.
+Concatenate all biosequences or biosymbols in `iter` into `seq`. A fixed-length
+destination must have the exact length of the result.
 
 # Examples
 ```
-julia> join(LongDNA(), [dna"TAG", dna"AAC"])
+julia> join!(ResizableSeq(dna""), [dna"TAG", dna"AAC"])
 6nt DNA Sequence:
 TAGAAC
 ```
@@ -181,12 +184,13 @@ joinlen(seq::BioSequence) = length(seq)
 
 Base.join(::Type{T}, it) where {T <: BioSequence} = join(T, collect(it)::AbstractArray)
 
-Base.repeat(chunk::BioSequence, n::Integer) = join(typeof(chunk), (chunk for i in 1:n))
+owning_type(x::BioSequence) = typeof(x)
+Base.repeat(chunk::BioSequence, n::Integer) = join(owning_type(chunk), (chunk for i in 1:n))
 Base.:^(x::BioSequence, n::Integer) = repeat(x, n)
 
 # Concatenation and Base.repeat operators
 function Base.:*(fst::BioSequence, rest::BioSequence...)
-    T = typeof(fst)
+    T = owning_type(fst)
     join(T, (fst, rest...))
 end
 
