@@ -61,7 +61,7 @@ function Base.insert!(seq::BioSequence, i::Integer, x)
     i == length(seq) + 1 && return push!(seq, x)
     checkbounds(seq, i)
     resize!(seq, length(seq) + 1)
-    copyto!(region(seq, i+1:length(seq)), region(seq, i:length(seq)-1))
+    copyto!(region(seq, (i + 1):length(seq)), region(seq, i:(length(seq) - 1)))
     @inbounds seq[i] = x
     return seq
 end
@@ -95,10 +95,10 @@ function spliceinto!(seq::BioSequence, i::Integer, x)
     input = pin_source(input)
     n = length(input)
     resize!(seq, oldlen + n)
-    tail = region(seq, i+n:length(seq))
+    tail = region(seq, (i + n):length(seq))
     input = unalias(tail, input)
     copyto!(tail, region(seq, i:oldlen))
-    copy_encoded!(scheme, region(seq, i:i+n-1), input)
+    copy_encoded!(scheme, region(seq, i:(i + n - 1)), input)
     return seq
 end
 
@@ -136,13 +136,13 @@ function spliceinto!(seq::BioSequence, span::UnitRange, x)
     stop = first(span) + xlen - 1
     if length(span) < xlen
         resize!(seq, oldlen + xlen - length(span))
-        tail = region(seq, stop+1:length(seq))
+        tail = region(seq, (stop + 1):length(seq))
         input = unalias(tail, input)
-        copyto!(tail, region(seq, last(span)+1:oldlen))
+        copyto!(tail, region(seq, (last(span) + 1):oldlen))
     elseif length(span) > xlen
         # This moves the tail and then removes the symbols at the end.
-        input = unalias(region(seq, stop+1:oldlen), input)
-        deleteat!(seq, stop+1:last(span))
+        input = unalias(region(seq, (stop + 1):oldlen), input)
+        deleteat!(seq, (stop + 1):last(span))
     end
     copy_encoded!(scheme, region(seq, first(span):stop), input)
     return seq
@@ -158,7 +158,7 @@ Modifies the input sequence.
 function Base.deleteat!(seq::BioSequence, range::UnitRange{<:Integer})
     checkbounds(seq, range)
     isempty(range) && return seq
-    copyto!(region(seq, first(range):length(seq)-length(range)), region(seq, last(range)+1:length(seq)))
+    copyto!(region(seq, first(range):(length(seq) - length(range))), region(seq, (last(range) + 1):length(seq)))
     resize!(seq, length(seq) - length(range))
     return seq
 end
@@ -173,7 +173,7 @@ Modifies the input sequence.
 """
 function Base.deleteat!(seq::BioSequence, i::Integer)
     checkbounds(seq, i)
-    copyto!(region(seq, i:length(seq)-1), region(seq, i+1:length(seq)))
+    copyto!(region(seq, i:(length(seq) - 1)), region(seq, (i + 1):length(seq)))
     resize!(seq, length(seq) - 1)
     return seq
 end
@@ -219,7 +219,7 @@ Insert a biological symbol `x` at the beginning of a biological sequence `seq`.
 """
 function Base.pushfirst!(seq::BioSequence, x)
     resize!(seq, length(seq) + 1)
-    copyto!(region(seq, 2:length(seq)), region(seq, 1:length(seq)-1))
+    copyto!(region(seq, 2:length(seq)), region(seq, 1:(length(seq) - 1)))
     @inbounds seq[firstindex(seq)] = x
     return seq
 end
@@ -235,7 +235,7 @@ function Base.filter!(f, seq::BioSequence)
             break
         end
     end
-    @inbounds for i in ind+1:lastindex(seq)
+    @inbounds for i in (ind + 1):lastindex(seq)
         v = seq[i]
         if f(v)
             ind += 1
@@ -251,7 +251,7 @@ function Base.map!(f, seq::BioSequence)
     @inbounds for i in eachindex(seq)
         seq[i] = f(seq[i])
     end
-    seq
+    return seq
 end
 
 """
@@ -262,12 +262,12 @@ Create reversed copy of a biological sequence.
 Base.reverse(seq::BioSequence) = reverse!(copy(seq))
 
 function Base.reverse!(s::BioSequence)
-	i, j = 1, lastindex(s)
-	@inbounds while i < j
-		s[i], s[j] = s[j], s[i]
-		i, j = i + 1, j - 1
-	end
-	return s
+    i, j = 1, lastindex(s)
+    @inbounds while i < j
+        s[i], s[j] = s[j], s[i]
+        i, j = i + 1, j - 1
+    end
+    return s
 end
 
 """
@@ -340,7 +340,7 @@ Create the canonical sequence of `seq`.
 canonical(seq::NucleotideSeq) = iscanonical(seq) ? copy(seq) : reverse_complement(seq)
 
 "Create a copy of a sequence with gap characters removed."
-ungap(seq::BioSequence)  =  filter(!isgap, seq)
+ungap(seq::BioSequence) = filter(!isgap, seq)
 
 "Remove gap characters from an input sequence."
 ungap!(seq::BioSequence) = filter!(!isgap, seq)
@@ -351,7 +351,7 @@ ungap!(seq::BioSequence) = filter!(!isgap, seq)
 
 function Random.shuffle!(seq::BioSequence)
     # Fisher-Yates shuffle
-    @inbounds for i in 1:lastindex(seq) - 1
+    @inbounds for i in 1:(lastindex(seq) - 1)
         j = rand(i:lastindex(seq))
         seq[i], seq[j] = seq[j], seq[i]
     end

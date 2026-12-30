@@ -2,14 +2,14 @@
 @testset "Symbols" begin
     @testset "DNA" begin
         @test DNA_A === BioSymbols.DNA_A
-        @test ACGT  === BioSymbols.ACGT
+        @test ACGT === BioSymbols.ACGT
         @test ACGTN === BioSymbols.ACGTN
         @test typeof(DNA_A) === BioSymbols.DNA
     end
 
     @testset "RNA" begin
         @test RNA_A === BioSymbols.RNA_A
-        @test ACGU  === BioSymbols.ACGU
+        @test ACGU === BioSymbols.ACGU
         @test ACGUN === BioSymbols.ACGUN
         @test typeof(RNA_A) === BioSymbols.RNA
     end
@@ -65,8 +65,10 @@ struct ReducedAAAlphabet <: Alphabet end
 Base.eltype(::Type{ReducedAAAlphabet}) = AminoAcid
 BioSequences.BitsPerSymbol(::ReducedAAAlphabet) = BioSequences.BitsPerSymbol{4}()
 function BioSequences.symbols(::ReducedAAAlphabet)
-    (AA_L, AA_C, AA_A, AA_G, AA_S, AA_T, AA_P, AA_F,
-    AA_W, AA_E, AA_D, AA_N, AA_Q, AA_K, AA_H, AA_M)
+    return (
+        AA_L, AA_C, AA_A, AA_G, AA_S, AA_T, AA_P, AA_F,
+        AA_W, AA_E, AA_D, AA_N, AA_Q, AA_K, AA_H, AA_M,
+    )
 end
 
 (ENC_LUT, DEC_LUT) = let
@@ -82,11 +84,11 @@ end
 function BioSequences.tryencode(::ReducedAAAlphabet, aa::AminoAcid)
     i = reinterpret(UInt8, aa)
     (i ≥ length(ENC_LUT) || ENC_LUT[i + 0x01] === 0xff) && return nothing
-    ENC_LUT[i + 0x01] % UInt
+    return ENC_LUT[i + 0x01] % UInt
 end
 
 function BioSequences.decode(::ReducedAAAlphabet, x::UInt)
-    DEC_LUT[x + UInt(1)]
+    return DEC_LUT[x + UInt(1)]
 end
 
 # Defines encode, but not the required tryencode
@@ -108,7 +110,7 @@ end
     @test length(symbols(ReducedAAAlphabet())) == 16
     @test all(i isa AminoAcid for i in symbols(ReducedAAAlphabet()))
     @test length(Set(symbols(ReducedAAAlphabet()))) == 16
-    
+
     for aa in [AA_P, AA_L, AA_H, AA_M]
         data = UInt(findfirst(isequal(aa), symbols(ReducedAAAlphabet())) - 1)
         @test encode(ReducedAAAlphabet(), aa) === data
@@ -173,7 +175,7 @@ end
         # 4 bits
         for nt in BioSymbols.alphabet(RNA)
             @test encode(RNAAlphabet{4}(), nt) === UInt(reinterpret(UInt8, nt))
-            @test tryencode(RNAAlphabet{4}(), nt) ===  UInt(reinterpret(UInt8, nt))
+            @test tryencode(RNAAlphabet{4}(), nt) === UInt(reinterpret(UInt8, nt))
         end
     end
 
@@ -234,12 +236,12 @@ end
 
 @testset "Guess parsing and guess alphabet" begin
     for (A, Ss) in [
-        (DNAAlphabet{2}(), ["", "TAGCT", "AAA"]),
-        (RNAAlphabet{2}(), ["U", "CGGUAG", "CCCCU"]),
-        (DNAAlphabet{4}(), ["W", "HKW--", "TAGCTATSG", "TAGC-TAG"]),
-        (RNAAlphabet{4}(), ["WU", "HAUH-CD", "VKMNSU"]),
-        (AminoAcidAlphabet(), ["Q", "PLBMW", "***"])
-    ]
+            (DNAAlphabet{2}(), ["", "TAGCT", "AAA"]),
+            (RNAAlphabet{2}(), ["U", "CGGUAG", "CCCCU"]),
+            (DNAAlphabet{4}(), ["W", "HKW--", "TAGCTATSG", "TAGC-TAG"]),
+            (RNAAlphabet{4}(), ["WU", "HAUH-CD", "VKMNSU"]),
+            (AminoAcidAlphabet(), ["Q", "PLBMW", "***"]),
+        ]
         for S in Ss
             for T in [String, SubString, Test.GenericString]
                 @test guess_alphabet(T(S)) == A
@@ -248,10 +250,10 @@ end
         end
     end
     for (index, S) in [
-        (4, "QMN!KK"),
-        (7, "ATCGAT???"),
-        (1, ";")
-    ]
+            (4, "QMN!KK"),
+            (7, "ATCGAT???"),
+            (1, ";"),
+        ]
         for T in [String, SubString, Test.GenericString]
             @test guess_alphabet(T(S)) == index
             @test_throws BioSequences.EncodeError bioseq(T(S))

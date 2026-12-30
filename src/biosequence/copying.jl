@@ -138,7 +138,7 @@ function prepare_region(A, src, start, n)
         iszero(n) && return AsciiEncode(), view(bytes, 1:0)
         check_string_start(src, start, n)
         # Every successfully encoded byte is one complete character.
-        return AsciiEncode(), view(bytes, Int(start):Int(start)+(Int(n)-1))
+        return AsciiEncode(), view(bytes, Int(start):(Int(start) + (Int(n) - 1)))
     end
     return prepare_source(A, checked_region(src, start, n))
 end

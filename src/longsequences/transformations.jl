@@ -10,14 +10,14 @@ end
 # split them between both ends. Otherwise, alternating between the ends would
 # reallocate every time, since each allocation would lack room at the other end.
 # The old Memory stays alive as long as any outstanding view references it.
-function reallocate!(seq::ResizableSeq{A}, len::Int, front::Int, force::Bool) where A
+function reallocate!(seq::ResizableSeq{A}, len::Int, front::Int, force::Bool) where {A}
     words = seq_data_len(A, len)
     mem = Memory{UInt64}(undef, force ? words : overallocation(words))
     front_spare = iszero(front) ? 0 : div(length(mem) - words, 2)
     data = iszero(front_spare) ? RefVector(mem) : RefVector(memoryref(mem, front_spare + 1))
     tmp = new_resizableseq(A, data, pack_length(len, 0))
     n = min(length(seq), len)
-    copyto!(view(tmp, front+1:front+n), view(seq, 1:n))
+    copyto!(view(tmp, (front + 1):(front + n)), view(seq, 1:n))
     seq.data = tmp.data
     seq.len_offset = tmp.len_offset
     return seq
@@ -29,7 +29,7 @@ end
 Change the length of `seq`, retaining capacity unless `force` is true.
 Initialize newly added positions before reading them.
 """
-function Base.resize!(seq::ResizableSeq, len::Integer, force::Bool=false)
+function Base.resize!(seq::ResizableSeq, len::Integer, force::Bool = false)
     packed = pack_length(len, offset(seq))
     capacity = length(seq.data) * symbols_per_data_element(seq)
     if force || len > capacity - div(offset(seq), bits_per_symbol(seq))
@@ -107,7 +107,7 @@ function Base.filter!(f, seq::FixedSeq)
     throw(ArgumentError("filter! requires a resizable sequence"))
 end
 
-function Base.filter(f, seq::FixedSeq{A}) where A
+function Base.filter(f, seq::FixedSeq{A}) where {A}
     tmp = filter!(f, ResizableSeq(seq))
     return new_longsequence(A, tmp.data, length(tmp))
 end
@@ -127,8 +127,10 @@ Create reversed copy of a biological sequence.
 Base.reverse(seq::LongSequence{<:Alphabet}) = _reverse(seq, BitsPerSymbol(seq))
 
 # Fast path for non-inplace reversion
-@inline function _reverse(seq::LongSequence{A}, B::BT) where {A <: Alphabet,
-    BT <: Union{BitsPerSymbol{2}, BitsPerSymbol{4}, BitsPerSymbol{8}}}
+@inline function _reverse(seq::LongSequence{A}, B::BT) where {
+        A <: Alphabet,
+        BT <: Union{BitsPerSymbol{2}, BitsPerSymbol{4}, BitsPerSymbol{8}},
+    }
     cp = LongSequence{A}(undef, unsigned(length(seq)))
     reverse_data_copy!(identity, cp.data, seq.data, seq_data_len(seq) % UInt, B)
     return zero_offset!(cp)
@@ -148,7 +150,8 @@ function _reverse!(seq::LongSequence{<:Alphabet}, ::BitsPerSymbol)
 end
 
 @inline function _reverse!(seq::LongSequence{<:Alphabet}, B::BT) where {
-    BT <: Union{BitsPerSymbol{2}, BitsPerSymbol{4}, BitsPerSymbol{8}}}
+        BT <: Union{BitsPerSymbol{2}, BitsPerSymbol{4}, BitsPerSymbol{8}},
+    }
     # We need to account for the fact that the seq may not use all its stored data
     reverse_data!(identity, seq.data, seq_data_len(seq) % UInt, B)
     return zero_offset!(seq)
@@ -158,12 +161,12 @@ end
 # Reversion of chunk bits may have left-shifted data in chunks, this function right shifts
 # all chunks by up to 63 bits.
 # This is written so it SIMD parallelizes - careful with changes
-@inline function zero_offset!(seq::LongSequence{A}) where A <: Alphabet
+@inline function zero_offset!(seq::LongSequence{A}) where {A <: Alphabet}
     offs = (64 - offset(bitindex(seq, length(seq)) + bits_per_symbol(A()))) % UInt
-    zero_offset!(seq, offs)
+    return zero_offset!(seq, offs)
 end
 
-@inline function zero_offset!(seq::LongSequence{A}, offs::UInt) where A <: Alphabet
+@inline function zero_offset!(seq::LongSequence{A}, offs::UInt) where {A <: Alphabet}
     isempty(seq) && return seq
     iszero(offs) && return seq
     rshift = offs
@@ -171,8 +174,8 @@ end
     len = seq_data_len(seq)
     @inbounds if !iszero(lshift)
         this = seq.data[1]
-        for i in 1:len-1
-            next = seq.data[i+1]
+        for i in 1:(len - 1)
+            next = seq.data[i + 1]
             seq.data[i] = (this >>> (unsigned(rshift) & 63)) | (next << (unsigned(lshift) & 63))
             this = next
         end
@@ -184,18 +187,21 @@ end
 # Reverse chunks in data vector and each symbol within a chunk. Chunks may have nonzero
 # offset after use, so use zero_offset!
 @inline function reverse_data!(pred, data::RefVector{UInt64}, len::UInt, B::BT) where {
-    BT <: Union{BitsPerSymbol{2}, BitsPerSymbol{4}, BitsPerSymbol{8}}}
-    @inbounds @simd ivdep for i in 1:len >>> 1
-        data[i], data[len-i+1] = pred(reversebits(data[len-i+1], B)), pred(reversebits(data[i], B))
+        BT <: Union{BitsPerSymbol{2}, BitsPerSymbol{4}, BitsPerSymbol{8}},
+    }
+    @inbounds @simd ivdep for i in 1:(len >>> 1)
+        data[i], data[len - i + 1] = pred(reversebits(data[len - i + 1], B)), pred(reversebits(data[i], B))
     end
-    @inbounds if isodd(len)
+    return @inbounds if isodd(len)
         data[len >>> 1 + 1] = pred(reversebits(data[len >>> 1 + 1], B))
     end
 end
 
-@inline function reverse_data_copy!(pred, dst::RefVector{UInt64}, src::RefVector{UInt64}, len::UInt,
-    B::BT) where {BT <: Union{BitsPerSymbol{2}, BitsPerSymbol{4}, BitsPerSymbol{8}}}
-    @inbounds @simd for i in eachindex(dst)
+@inline function reverse_data_copy!(
+        pred, dst::RefVector{UInt64}, src::RefVector{UInt64}, len::UInt,
+        B::BT
+    ) where {BT <: Union{BitsPerSymbol{2}, BitsPerSymbol{4}, BitsPerSymbol{8}}}
+    return @inbounds @simd for i in eachindex(dst)
         dst[i] = pred(reversebits(src[len - i + 1], B))
     end
 end
@@ -205,7 +211,7 @@ end
 
 Complement the biological sequence `seq` in place.
 """
-function complement!(seq::LongSequence{A}) where {A<:StandardNucleotideAlphabet}
+function complement!(seq::LongSequence{A}) where {A <: StandardNucleotideAlphabet}
     seqdata = seq.data
     @inbounds for i in 1:seq_data_len(seq)
         seqdata[i] = complement_bitpar(seqdata[i], Alphabet(seq))
@@ -223,7 +229,7 @@ function complement!(s::OffsetSeq{A}) where {A <: StandardNucleotideAlphabet}
         bi += bps
         i += 1
     end
-    @inbounds for j in index(bi):index(stop)-1
+    @inbounds for j in index(bi):(index(stop) - 1)
         s.data[j] = complement_bitpar(s.data[j], Alphabet(s))
         bi += 64
         i += symbols_per_data_element(s)

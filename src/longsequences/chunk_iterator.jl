@@ -5,13 +5,13 @@ end
 
 first_state(::LongSeqChunks) = UInt(1)
 
-@inline function Base.iterate(it::LongSeqChunks, state::UInt=UInt(1))
+@inline function Base.iterate(it::LongSeqChunks, state::UInt = UInt(1))
     state > it.last_index && return nothing
-    iter_inbounds(it, state)
+    return iter_inbounds(it, state)
 end
 
 @inline function iter_inbounds(it::LongSeqChunks, state::UInt)
-    (@inbounds(it.v[state]), state + 1)
+    return (@inbounds(it.v[state]), state + 1)
 end
 
 Base.eltype(::Type{LongSeqChunks}) = UInt64
@@ -37,9 +37,9 @@ function iter_chunks(seq::LongSequence)::Tuple{LongSeqChunks, Tuple{UInt64, UInt
     else
         (@inbounds(v[lst]), remaining_bits)
     end
-    (
+    return (
         LongSeqChunks(v, len % UInt),
-        start
+        start,
     )
 end
 
@@ -59,15 +59,15 @@ end
     else
         @inbounds(x.v[x.first_index - 1]) >> (x.offset & 0x3f)
     end
-    (x.first_index, remaining)
+    return (x.first_index, remaining)
 end
 
 Base.eltype(::Type{SubSeqChunks}) = UInt64
 Base.length(it::SubSeqChunks) = (it.last_index - it.first_index) % Int + 1
 
-@inline function Base.iterate(it::SubSeqChunks, state::Tuple{UInt, UInt64}=first_state(it))
+@inline function Base.iterate(it::SubSeqChunks, state::Tuple{UInt, UInt64} = first_state(it))
     first(state) > it.last_index && return nothing
-    iter_inbounds(it, state)
+    return iter_inbounds(it, state)
 end
 
 @inline function iter_inbounds(it::SubSeqChunks, state::Tuple{UInt, UInt64})
@@ -75,7 +75,7 @@ end
     new_bits = @inbounds(it.v[index])
     result = (new_bits << ((0x40 - it.offset) & 0x3f)) | remaining_bits
     next_remaining = iszero(it.offset) ? zero(UInt64) : new_bits >> (it.offset & 0x3f)
-    (result, (index + 1, next_remaining))
+    return (result, (index + 1, next_remaining))
 end
 
 
@@ -105,7 +105,7 @@ function iter_chunks(seq::OffsetSeq)::Tuple{SubSeqChunks, Tuple{UInt64, UInt8}}
         (chunk, remaining_bits)
     end
     it = SubSeqChunks(v, first_index % UInt, last_index % UInt, off)
-    (it, start)
+    return (it, start)
 end
 
 # Read a pair of words in the common encoding. Only the built-in 2-bit
@@ -146,7 +146,7 @@ function iter_chunks(a::BioSequence, b::BioSequence)
     length(a) == length(b) || throw("Sequences must have same length")
     (ita, (cha, rema)) = iter_chunks(a)
     (itb, (chb, _)) = iter_chunks(b)
-    (
+    return (
         PairedChunkIterator{typeof(ita), typeof(itb)}(ita, itb),
         (cha, chb, rema),
     )
@@ -156,18 +156,18 @@ Base.length(it::PairedChunkIterator) = length(it.a)
 Base.eltype(::Type{<:PairedChunkIterator}) = NTuple{2, UInt64}
 first_state(x::PairedChunkIterator) = (first_state(x.a), first_state(x.b))
 
-@inline function Base.iterate(it::PairedChunkIterator, state=first_state(it))
+@inline function Base.iterate(it::PairedChunkIterator, state = first_state(it))
     a = iterate(it.a, first(state))
     isnothing(a) && return nothing
     b = iter_inbounds(it.b, last(state))
-    ((first(a), first(b)), (last(a), last(b)))
+    return ((first(a), first(b)), (last(a), last(b)))
 end
 
 @inline function iter_inbounds(it::PairedChunkIterator, state)
     (sa, sb) = state
     a = iter_inbounds(it.a, sa)
     b = iter_inbounds(it.b, sb)
-    ((first(a), first(b)), (last(a), last(b)))
+    return ((first(a), first(b)), (last(a), last(b)))
 end
 
 # This returns (head, body, tail), where:
@@ -201,7 +201,7 @@ function parts(seq::LongSequence)
     # If we have bits in the tail, then clearly those bits means the last bitindex
     # points to one past the last full chunk
     body = (UInt(1), (lbii - !iszero(bits_in_tail)) % UInt)
-    (head, body, tail)
+    return (head, body, tail)
 end
 
 function parts(seq::OffsetSeq)
@@ -242,5 +242,5 @@ function parts(seq::OffsetSeq)
         (@inbounds(data[lbii]) >> tail_shift, bits_in_tail)
     end
     body = (fbii + !iszero(bits_in_head), lbii - !iszero(bits_in_tail))
-    (head, body, tail)
+    return (head, body, tail)
 end

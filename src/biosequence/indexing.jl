@@ -8,7 +8,7 @@
 ### License is MIT: https://github.com/BioJulia/BioSequences.jl/blob/master/LICENSE.md
 
 @inline function Base.iterate(seq::BioSequence, i::Int = firstindex(seq))
-    (i % UInt) - 1 < (lastindex(seq) % UInt) ? (@inbounds seq[i], i + 1) : nothing
+    return (i % UInt) - 1 < (lastindex(seq) % UInt) ? (@inbounds seq[i], i + 1) : nothing
 end
 
 lastbitindex(x::BioSequence) = bitindex(x, lastindex(x))
@@ -16,11 +16,11 @@ firstbitindex(x::BioSequence) = bitindex(x, firstindex(x))
 
 ## Bounds checking
 function Base.checkbounds(x::BioSequence, i::Integer)
-    firstindex(x) ≤ i ≤ lastindex(x) || throw(BoundsError(x, i))
+    return firstindex(x) ≤ i ≤ lastindex(x) || throw(BoundsError(x, i))
 end
 
 function Base.checkbounds(x::BioSequence, locs::AbstractVector{Bool})
-    length(x) == length(locs) || throw(BoundsError(x, lastindex(locs)))
+    return length(x) == length(locs) || throw(BoundsError(x, lastindex(locs)))
 end
 
 @inline function Base.checkbounds(seq::BioSequence, locs::AbstractVector)
@@ -31,7 +31,7 @@ end
 end
 
 @inline function Base.checkbounds(seq::BioSequence, range::AbstractUnitRange{<:Integer})
-    if !isempty(range) && (first(range) < 1 || last(range) > length(seq))
+    return if !isempty(range) && (first(range) < 1 || last(range) > length(seq))
         throw(BoundsError(seq, range))
     end
 end
@@ -53,7 +53,7 @@ Base.@propagate_inbounds function Base.getindex(x::BioSequence, bools::AbstractV
             res[ind] = x[i]
         end
     end
-    res
+    return res
 end
 
 Base.@propagate_inbounds function Base.getindex(x::BioSequence, i::AbstractVector{<:Integer})
@@ -73,7 +73,7 @@ Base.@propagate_inbounds function Base.setindex!(x::BioSequence, v, i::Integer)
     @boundscheck checkbounds(x, i)
     vT = convert(eltype(typeof(x)), v)
     data = encode(Alphabet(x), vT)
-    encoded_setindex!(x, data, i)
+    return encoded_setindex!(x, data, i)
 end
 
 """

@@ -25,11 +25,11 @@
         @test_throws BoundsError s[5:10]
 
         s = dna"ACGTACGT"
-        s[[1,2,3]] = dna"TTT"
+        s[[1, 2, 3]] = dna"TTT"
         @test s == dna"TTTTACGT"
-        s[[1,5,8]] = dna"CCC"
+        s[[1, 5, 8]] = dna"CCC"
         @test s == dna"CTTTCCGC"
-        @test_throws BoundsError s[[3,9]] = DNA_A
+        @test_throws BoundsError s[[3, 9]] = DNA_A
 
         s = dna"ACGT"
         s[[true, false, false, true]] = [DNA_G, DNA_G]
@@ -50,20 +50,20 @@
         @test_throws DimensionMismatch s[3:4] = dna"A"
 
         s = dna"ACGTACGT"
-        s[[1,4]] = dna"TA"
+        s[[1, 4]] = dna"TA"
         @test s == dna"TCGAACGT"
-        s[[2,3,5]] = dna"CAT"
+        s[[2, 3, 5]] = dna"CAT"
         @test s == dna"TCAATCGT"
-        @test_throws BoundsError       s[[1,2,9]] = dna"AAA"
-        @test_throws DimensionMismatch s[[1,2,8]] = dna"AA"
+        @test_throws BoundsError       s[[1, 2, 9]] = dna"AAA"
+        @test_throws DimensionMismatch s[[1, 2, 8]] = dna"AA"
 
         s = dna"ACGT"
-        s[[true,false,true,false]] = dna"TT"
+        s[[true, false, true, false]] = dna"TT"
         @test s == dna"TCTT"
         s[trues(4)] = dna"AAAA"
         @test s == dna"AAAA"
-        @test_throws BoundsError       s[[true,false,true]] = dna"TT"
-        @test_throws DimensionMismatch s[[true,false,true,true]] = dna"TT"
+        @test_throws BoundsError       s[[true, false, true]] = dna"TT"
+        @test_throws DimensionMismatch s[[true, false, true, true]] = dna"TT"
     end
 
     @testset "resize!" begin
@@ -75,7 +75,7 @@
         seq1 = seq[3:198]
         resize!(seq1, 55)
         @test length(seq1) == 55
-        resize!(seq,  10)
+        resize!(seq, 10)
         @test length(seq) == 10
         @test_throws ArgumentError resize!(seq, -1)
     end
@@ -131,9 +131,9 @@
         @testset "spliceinto integer" begin
             function manual_spliceinto(seq, i, x)
                 s = typeof(seq)(undef, length(seq) + length(x))
-                copyto!(s, 1, seq, 1, i-1)
+                copyto!(s, 1, seq, 1, i - 1)
                 copyto!(s, i, x, 1, length(x))
-                copyto!(s, i + length(x), seq, i, length(seq)-i+1)
+                copyto!(s, i + length(x), seq, i, length(seq) - i + 1)
                 return s
             end
 
@@ -149,16 +149,16 @@
             @test_throws BoundsError spliceinto!(seq, length(seq) + 2, "CA")
 
             for (i, s) in Any[
-                (1, ""),
-                (1, "CAC"),
-                (1, "ATGCTGCTGATGTGATGA"),
-                (2, dna"ATGTCGA"),
-                (15, rna"AUGUCGUAGUAACCAACA"),
-                (16, dna"ATGTCGTGATGATGTAGTGTCGTA"),
-                (18, StringView(b"ATGCTGTGATGATGTCC")),
-                (length(seq), dna"TAGCGGAGA"),
-                (length(seq) + 1, "AGCGGGAGA"),
-            ]
+                    (1, ""),
+                    (1, "CAC"),
+                    (1, "ATGCTGCTGATGTGATGA"),
+                    (2, dna"ATGTCGA"),
+                    (15, rna"AUGUCGUAGUAACCAACA"),
+                    (16, dna"ATGTCGTGATGATGTAGTGTCGTA"),
+                    (18, StringView(b"ATGCTGTGATGATGTCC")),
+                    (length(seq), dna"TAGCGGAGA"),
+                    (length(seq) + 1, "AGCGGGAGA"),
+                ]
                 copy!(seq, str)
                 cp = copy(seq)
                 @test spliceinto!(seq, i, s) == manual_spliceinto(cp, i, s)
@@ -186,17 +186,17 @@
             @test_throws BoundsError spliceinto!(seq, 0:0, "CA")
             @test_throws BoundsError spliceinto!(seq, 0:1, "CA")
             @test_throws BoundsError spliceinto!(seq, 4:100, "CA")
-            @test_throws BoundsError spliceinto!(seq, length(seq):length(seq)+1, "CA")
+            @test_throws BoundsError spliceinto!(seq, length(seq):(length(seq) + 1), "CA")
 
             for (i, s) in Any[
-                (1:1, ""),
-                (4:6, "T"),
-                (4:9, "ATGCGTA"),
-                (3:6, "AGCA"),
-                (30:35, "ATGTCGTAG"),
-                (15:20, rna"UAGC"),
-                (9:40, dna"ATGTCGTGATGAA")
-            ]
+                    (1:1, ""),
+                    (4:6, "T"),
+                    (4:9, "ATGCGTA"),
+                    (3:6, "AGCA"),
+                    (30:35, "ATGTCGTAG"),
+                    (15:20, rna"UAGC"),
+                    (9:40, dna"ATGTCGTGATGAA"),
+                ]
                 copy!(seq, str)
                 cp = copy(seq)
                 @test spliceinto!(seq, i, s) == manual_spliceinto(cp, i, s)

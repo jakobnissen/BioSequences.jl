@@ -83,7 +83,7 @@ between 1 and 32, inclusive.
 See also: [`Alphabet`](@ref)
 """
 struct BitsPerSymbol{N} end
-bits_per_symbol(::BitsPerSymbol{N}) where N = N
+bits_per_symbol(::BitsPerSymbol{N}) where {N} = N
 
 "Compute whether all bitpatterns represent valid symbols for an alphabet"
 iscomplete(A::Alphabet) = length(symbols(A)) == 1 << bits_per_symbol(A)
@@ -136,16 +136,16 @@ julia> try
 true
 ```
 """
-struct EncodeError{A<:Alphabet,T} <: Exception
+struct EncodeError{A <: Alphabet, T} <: Exception
     val::T
     index::Union{Nothing, Int}
 
-    global function new_encodeerror(::A, val::T, index) where {A<:Alphabet,T}
-        return new{A,T}(val, index)
+    global function new_encodeerror(::A, val::T, index) where {A <: Alphabet, T}
+        return new{A, T}(val, index)
     end
 end
 
-EncodeError(a::Alphabet, val, index=nothing) = new_encodeerror(a, val, index)
+EncodeError(a::Alphabet, val, index = nothing) = new_encodeerror(a, val, index)
 
 function Base.showerror(io::IO, err::EncodeError{A}) where {A}
     val = err.val
@@ -157,7 +157,7 @@ function Base.showerror(io::IO, err::EncodeError{A}) where {A}
         string(err.val)
     end
     print(io, "cannot encode " * char_repr * " in ", A)
-    isnothing(err.index) || print(io, " at index ", err.index)
+    return isnothing(err.index) || print(io, " at index ", err.index)
 end
 
 """
@@ -168,9 +168,9 @@ Decode internal representation `E` to a `BioSymbol` using an `Alphabet`.
 function decode end
 
 function Base.iterate(a::Alphabet, state = 1)
-	state > length(a) && return nothing
-	@inbounds sym = symbols(a)[state]
-	return sym, state + 1
+    state > length(a) && return nothing
+    @inbounds sym = symbols(a)[state]
+    return sym, state + 1
 end
 
 ## Nucleic acid alphabets
@@ -211,17 +211,21 @@ symbols(::DNAAlphabet{2}) = (DNA_A, DNA_C, DNA_G, DNA_T)
 symbols(::RNAAlphabet{2}) = (RNA_A, RNA_C, RNA_G, RNA_U)
 
 function symbols(::DNAAlphabet{4})
-    (DNA_Gap, DNA_A, DNA_C, DNA_M, DNA_G, DNA_R, DNA_S, DNA_V,
-    DNA_T, DNA_W, DNA_Y, DNA_H, DNA_K, DNA_D, DNA_B, DNA_N)
+    return (
+        DNA_Gap, DNA_A, DNA_C, DNA_M, DNA_G, DNA_R, DNA_S, DNA_V,
+        DNA_T, DNA_W, DNA_Y, DNA_H, DNA_K, DNA_D, DNA_B, DNA_N,
+    )
 end
 
 function symbols(::RNAAlphabet{4})
-    (RNA_Gap, RNA_A, RNA_C, RNA_M, RNA_G, RNA_R, RNA_S, RNA_V,
-    RNA_U, RNA_W, RNA_Y, RNA_H, RNA_K, RNA_D, RNA_B, RNA_N)
+    return (
+        RNA_Gap, RNA_A, RNA_C, RNA_M, RNA_G, RNA_R, RNA_S, RNA_V,
+        RNA_U, RNA_W, RNA_Y, RNA_H, RNA_K, RNA_D, RNA_B, RNA_N,
+    )
 end
 
-BitsPerSymbol(::A) where A <: NucleicAcidAlphabet{2} = BitsPerSymbol{2}()
-BitsPerSymbol(::A) where A <: NucleicAcidAlphabet{4} = BitsPerSymbol{4}()
+BitsPerSymbol(::A) where {A <: NucleicAcidAlphabet{2}} = BitsPerSymbol{2}()
+BitsPerSymbol(::A) where {A <: NucleicAcidAlphabet{4}} = BitsPerSymbol{4}()
 
 
 ## Encoding and decoding DNA and RNA alphabet symbols
@@ -229,18 +233,18 @@ for A in (DNAAlphabet, RNAAlphabet)
     T = eltype(A)
     @eval begin
 
-	    # 2-bit encoding
+        # 2-bit encoding
         function tryencode(::$(A){2}, nt::$(T))
             u = reinterpret(UInt8, nt)
             isone(count_ones(u)) || return nothing
-            trailing_zeros(u) % UInt
+            return trailing_zeros(u) % UInt
         end
 
         @inline function decode(::$(A){2}, x::UInt)
             return reinterpret($(T), 0x01 << (x & 0x03))
         end
 
-	    @inline decode(::$(A){2}, x::Unsigned) = decode($(A){2}(), UInt(x))
+        @inline decode(::$(A){2}, x::Unsigned) = decode($(A){2}(), UInt(x))
 
         # 4-bit encoding
         function tryencode(::$(A){4}, nt::$(T))
@@ -258,9 +262,9 @@ end
 ### Promotion of nucletid acid alphabets
 
 for alph in (DNAAlphabet, RNAAlphabet)
-    @eval function Base.promote_rule(::Type{A}, ::Type{B}) where {A<:$alph,B<:$alph}
+    @eval function Base.promote_rule(::Type{A}, ::Type{B}) where {A <: $alph, B <: $alph}
         # TODO: Resolve this use of bits_per_symbol.
-        return $alph{max(bits_per_symbol(A()),bits_per_symbol(B()))}
+        return $alph{max(bits_per_symbol(A()), bits_per_symbol(B()))}
     end
 end
 
@@ -274,9 +278,11 @@ BitsPerSymbol(::AminoAcidAlphabet) = BitsPerSymbol{8}()
 Base.eltype(::Type{AminoAcidAlphabet}) = AminoAcid
 
 function symbols(::AminoAcidAlphabet)
-    (AA_A, AA_R, AA_N, AA_D, AA_C, AA_Q, AA_E, AA_G, AA_H,
-    AA_I, AA_L, AA_K, AA_M, AA_F, AA_P, AA_S, AA_T, AA_W,
-    AA_Y, AA_V, AA_O, AA_U, AA_B, AA_J, AA_Z, AA_X, AA_Term, AA_Gap)
+    return (
+        AA_A, AA_R, AA_N, AA_D, AA_C, AA_Q, AA_E, AA_G, AA_H,
+        AA_I, AA_L, AA_K, AA_M, AA_F, AA_P, AA_S, AA_T, AA_W,
+        AA_Y, AA_V, AA_O, AA_U, AA_B, AA_J, AA_Z, AA_X, AA_Term, AA_Gap,
+    )
 end
 
 function tryencode(::AminoAcidAlphabet, aa::AminoAcid)
@@ -333,8 +339,12 @@ function tryencode_ascii end
     return something(code, zero(UInt)), UInt8(isnothing(code))
 end
 
-for (anum, atype) in enumerate((DNAAlphabet{4}, DNAAlphabet{2}, RNAAlphabet{4},
-    RNAAlphabet{2}, AminoAcidAlphabet))
+for (anum, atype) in enumerate(
+        (
+            DNAAlphabet{4}, DNAAlphabet{2}, RNAAlphabet{4},
+            RNAAlphabet{2}, AminoAcidAlphabet,
+        )
+    )
     tablename = Symbol("BYTE_TO_ALPHABET_CHAR" * string(anum))
     @eval begin
         alph = $(atype)()
@@ -361,16 +371,16 @@ end
 const GUESS_ALPHABET_LUT = let
     v = zeros(UInt8, 64)
     for (offset, A) in [
-        (0, DNAAlphabet{2}()),
-        (0, RNAAlphabet{2}()),
-        (1, DNAAlphabet{4}()),
-        (1, RNAAlphabet{4}()),
-        (2, DNAAlphabet{4}()),
-        (3, AminoAcidAlphabet())
-    ]
+            (0, DNAAlphabet{2}()),
+            (0, RNAAlphabet{2}()),
+            (1, DNAAlphabet{4}()),
+            (1, RNAAlphabet{4}()),
+            (2, DNAAlphabet{4}()),
+            (3, AminoAcidAlphabet()),
+        ]
         for symbol in A
             for byte in (UInt8(uppercase(Char(symbol))), UInt8(lowercase(Char(symbol))))
-                v[div(byte, 2) + 1] |= 0x01 << (4*isodd(byte) + offset)
+                v[div(byte, 2) + 1] |= 0x01 << (4 * isodd(byte) + offset)
             end
         end
     end
@@ -426,7 +436,7 @@ function _guess_alphabet(v)
     end
     dna = !iszero(possibilities & 0b0100)
     @assert !iszero(possibilities) # We checked that in the loop above
-    if !iszero(possibilities & 0b0001)
+    return if !iszero(possibilities & 0b0001)
         dna ? DNAAlphabet{2}() : RNAAlphabet{2}()
     elseif !iszero(possibilities & 0b0010)
         dna ? DNAAlphabet{4}() : RNAAlphabet{4}()

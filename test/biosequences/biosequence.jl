@@ -3,12 +3,12 @@ struct Unsafe end
 # Create new biosequence for testing
 struct SimpleSeq <: BioSequence{RNAAlphabet{2}}
     x::Vector{UInt}
-    
+
     SimpleSeq(::Unsafe, x::Vector{UInt}) = new(x)
 end
 
 function SimpleSeq(it)
-    SimpleSeq(Unsafe(), [BioSequences.encode(Alphabet(SimpleSeq), convert(RNA, i)) for i in it])
+    return SimpleSeq(Unsafe(), [BioSequences.encode(Alphabet(SimpleSeq), convert(RNA, i)) for i in it])
 end
 Base.:(==)(a::SimpleSeq, b::SimpleSeq) = a.x == b.x
 Base.copy(x::SimpleSeq) = SimpleSeq(Unsafe(), copy(x.x))
@@ -30,7 +30,7 @@ random_simple(len::Integer) = SimpleSeq(rand([RNA_A, RNA_C, RNA_G, RNA_U], len))
     @test BioSequences.has_interface(BioSequence, SimpleSeq, [RNA_C], true)
 
     seq = SimpleSeq([RNA_C, RNA_G, RNA_U])
-    
+
     @test seq isa BioSequence{RNAAlphabet{2}}
     @test Alphabet(seq) === RNAAlphabet{2}()
     @test empty(seq) isa BioSequence
@@ -39,7 +39,7 @@ random_simple(len::Integer) = SimpleSeq(rand([RNA_A, RNA_C, RNA_G, RNA_U], len))
 
     @test copy(seq) == seq
     @test copy(seq) !== seq
-    
+
     @test length(seq) == 3
     @test size(seq) == (3,)
     @test length(empty(seq)) == 0
@@ -59,14 +59,14 @@ random_simple(len::Integer) = SimpleSeq(rand([RNA_A, RNA_C, RNA_G, RNA_U], len))
     gen = (i for i in [seq, seq2])
     newseq = SimpleSeq([])
     join!(newseq, [seq, seq2])
-    @test newseq == SimpleSeq([RNA(i) for i in "CGUUCU"]) 
+    @test newseq == SimpleSeq([RNA(i) for i in "CGUUCU"])
     join!(newseq, gen)
     @test newseq == SimpleSeq([RNA(i) for i in "CGUUCU"])
     join!(newseq, [RNA_U, RNA_C, SimpleSeq([RNA_G, RNA_C])])
     @test newseq == SimpleSeq([RNA(i) for i in "UCGC"])
     @test join(SimpleSeq, [seq, seq2]) == join!(SimpleSeq([]), [seq, seq2])
     @test join(SimpleSeq, gen) == join!(SimpleSeq([]), gen)
-    @test join(SimpleSeq, [RNA_U, RNA_G, seq, RNA_U]) == SimpleSeq([RNA(i) for i in "UGCGUU"]) 
+    @test join(SimpleSeq, [RNA_U, RNA_G, seq, RNA_U]) == SimpleSeq([RNA(i) for i in "UGCGUU"])
     @test_throws TypeError join!(SimpleSeq([]), BadCollectIterator())
     @test_throws TypeError join(SimpleSeq, BadCollectIterator())
 
@@ -75,7 +75,7 @@ random_simple(len::Integer) = SimpleSeq(rand([RNA_A, RNA_C, RNA_G, RNA_U], len))
     @test copyto!(seq3, seq) == seq
     seq3 = copy(seq2)
     @test copyto!(seq3, 2, seq, 3, 1) == SimpleSeq([RNA(i) for i in "UUU"])
-    
+
     @test_throws EncodeError SimpleSeq([RNA_C, RNA_G, RNA_M])
     @test_throws EncodeError SimpleSeq([RNA_Gap])
     @test_throws MethodError SimpleSeq(1:3)

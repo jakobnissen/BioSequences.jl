@@ -91,14 +91,15 @@
     @test matched.(collect(eachmatch(BioRegex{DNA}(""), dna"AC", false))) == [dna"", dna"", dna""]
 
     # matchall
-    matchall(pat, seq, overlap=true) =
+    matchall(pat, seq, overlap = true) =
         collect(map(matched, eachmatch(pat, seq, overlap)))
 
     @test matchall(biore"A*"d, dna"") == [dna""]
     @test matchall(biore"A*"d, dna"AAA") == [
         dna"AAA", dna"AA", dna"A", dna"",
-        dna"AA",  dna"A",  dna"",
-        dna"A",   dna""]
+        dna"AA", dna"A", dna"",
+        dna"A", dna"",
+    ]
     @test matchall(biore"AC*G*T"d, dna"ACCGGGT") == [dna"ACCGGGT"]
 
     @test matchall(biore"A*"d, dna"", false) == [dna""]

@@ -17,7 +17,7 @@ struct LongSubSeq{A <: Alphabet} <: BioSequence{A}
     data::RefVector{UInt64}
     len_offset::UInt64
 
-    global function new_longsubseq(::Type{A}, data::RefVector{UInt64}, packed::UInt64) where A
+    global function new_longsubseq(::Type{A}, data::RefVector{UInt64}, packed::UInt64) where {A}
         return new{A}(data, packed)
     end
 end
@@ -40,8 +40,8 @@ offset(x::OffsetSeq) = Int(x.len_offset >> 58)
 encoded_data_eltype(::Type{<:SeqOrView}) = UInt
 symbols_per_data_element(x::SeqOrView) = div(64, bits_per_symbol(x))
 
-Base.similar(::LongSubSeq{A}, n::Integer) where A = LongSequence{A}(undef, n)
-Base.empty(::LongSubSeq{A}) where A = LongSequence{A}()
+Base.similar(::LongSubSeq{A}, n::Integer) where {A} = LongSequence{A}(undef, n)
+Base.empty(::LongSubSeq{A}) where {A} = LongSequence{A}()
 Base.copy(x::SeqOrView) = copyto!(similar(x), x)
 
 Base.@propagate_inbounds function LongSubSeq{A}(seq::SeqOrView{B}, part::AbstractUnitRange{<:Integer}) where {A, B}
@@ -55,18 +55,18 @@ Base.@propagate_inbounds function LongSubSeq{A}(seq::SeqOrView{B}, part::Abstrac
     return new_longsubseq(A, data, pack_length(length(part), offset(start)))
 end
 
-LongSubSeq{A}(seq::SeqOrView) where A = LongSubSeq{A}(seq, 1:length(seq))
-LongSubSeq(seq::SeqOrView{A}) where A = LongSubSeq{A}(seq)
-Base.@propagate_inbounds LongSubSeq(seq::SeqOrView{A}, r::AbstractUnitRange) where A = LongSubSeq{A}(seq, r)
+LongSubSeq{A}(seq::SeqOrView) where {A} = LongSubSeq{A}(seq, 1:length(seq))
+LongSubSeq(seq::SeqOrView{A}) where {A} = LongSubSeq{A}(seq)
+Base.@propagate_inbounds LongSubSeq(seq::SeqOrView{A}, r::AbstractUnitRange) where {A} = LongSubSeq{A}(seq, r)
 LongSubSeq(seq::SeqOrView, ::Colon) = LongSubSeq(seq)
 Base.@propagate_inbounds Base.view(seq::SeqOrView, r::Union{Colon, AbstractUnitRange}) = LongSubSeq(seq, r)
-owning_type(::LongSubSeq{A}) where A = LongSequence{A}
+owning_type(::LongSubSeq{A}) where {A} = LongSequence{A}
 
 @inline region(x::SeqOrView, r) = view(x, r)
 
 # OneTo identifies a prefix at dispatch time. It shares the storage and the
 # known zero bit offset of the original LongSequence.
-@inline function region(x::LongSequence{A}, r::Base.OneTo{Int}) where A
+@inline function region(x::LongSequence{A}, r::Base.OneTo{Int}) where {A}
     checkbounds(x, r)
     return new_longsequence(A, x.data, length(r))
 end

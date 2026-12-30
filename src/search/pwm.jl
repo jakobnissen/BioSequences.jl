@@ -18,15 +18,15 @@
 """
 Position frequency matrix.
 """
-struct PFM{S,T<:Real} <: AbstractMatrix{T}
+struct PFM{S, T <: Real} <: AbstractMatrix{T}
     # row: symbol, column: position
     data::Matrix{T}
 
-    global function new_pfm(::Type{S}, m::AbstractMatrix{T}) where {S<:Union{DNA,RNA},T}
+    global function new_pfm(::Type{S}, m::AbstractMatrix{T}) where {S <: Union{DNA, RNA}, T}
         if size(m, 1) != 4
             throw(ArgumentError("PFM must have four rows"))
         end
-        return new{S,T}(m)
+        return new{S, T}(m)
     end
 end
 
@@ -35,7 +35,7 @@ function PFM{S}(m::AbstractMatrix{T}) where {S, T}
 end
 Base.convert(::Type{PFM{S}}, m::AbstractMatrix{T}) where {S, T} = PFM{S}(m)
 
-function Base.convert(::Type{Matrix{T}}, m::PFM) where T
+function Base.convert(::Type{Matrix{T}}, m::PFM) where {T}
     return convert(Matrix{T}, m.data)
 end
 
@@ -70,7 +70,7 @@ end
 
 # Broadcasting
 struct PFMBroadcastStyle{S} <: Broadcast.BroadcastStyle end
-Base.BroadcastStyle(::Type{PFM{S,T}}) where {S,T} = PFMBroadcastStyle{S}()
+Base.BroadcastStyle(::Type{PFM{S, T}}) where {S, T} = PFMBroadcastStyle{S}()
 Base.BroadcastStyle(s1::PFMBroadcastStyle, s2::Base.BroadcastStyle) = s1
 # Resolve ambiguity with Base's fallback; preserve Base's semantics.
 Base.BroadcastStyle(::PFMBroadcastStyle, ::Broadcast.Unknown) = Broadcast.Unknown()
@@ -90,7 +90,7 @@ function Base.getindex(m::PFM, i::Integer)
     return m.data[i]
 end
 
-function Base.getindex(m::PFM{S}, s::S, j::Integer) where S<:Union{DNA,RNA}
+function Base.getindex(m::PFM{S}, s::S, j::Integer) where {S <: Union{DNA, RNA}}
     return m.data[index_nuc(s, j)]
 end
 
@@ -102,23 +102,23 @@ function Base.setindex!(m::PFM, val, i::Integer, j::Integer)
     return setindex!(m.data, val, i, j)
 end
 
-function Base.setindex!(m::PFM, val, s::S, j::Integer) where S<:Union{DNA,RNA}
+function Base.setindex!(m::PFM, val, s::S, j::Integer) where {S <: Union{DNA, RNA}}
     return setindex!(m.data, val, index_nuc(s, j))
 end
 
-function Base.show(io::IO, m::PFM{<:Union{DNA,RNA}})
-    show_nuc_matrix(io, m)
+function Base.show(io::IO, m::PFM{<:Union{DNA, RNA}})
+    return show_nuc_matrix(io, m)
 end
 
-function Base.show(io::IO, ::MIME"text/plain", m::PFM{<:Union{DNA,RNA}})
-    show_nuc_matrix(io, m)
+function Base.show(io::IO, ::MIME"text/plain", m::PFM{<:Union{DNA, RNA}})
+    return show_nuc_matrix(io, m)
 end
 
 
 """
 Position weight matrix.
 """
-struct PWM{S,T<:Real} <: AbstractMatrix{T}
+struct PWM{S, T <: Real} <: AbstractMatrix{T}
     # symbol type
     symtype::Type{S}
 
@@ -128,12 +128,12 @@ struct PWM{S,T<:Real} <: AbstractMatrix{T}
     # maxscore[i] == sum(maximum(data, 1)[i:end])
     maxscore::Vector{T}
 
-    global function new_pwm(::Type{S}, ::Type{T}, pwm::AbstractMatrix) where {S<:Union{DNA,RNA},T}
+    global function new_pwm(::Type{S}, ::Type{T}, pwm::AbstractMatrix) where {S <: Union{DNA, RNA}, T}
         if size(pwm, 1) != 4
             throw(ArgumentError("PWM must have four rows"))
         end
         # make a copy for safety
-        return new{S,T}(S, copy(pwm), make_maxscore(pwm))
+        return new{S, T}(S, copy(pwm), make_maxscore(pwm))
     end
 end
 
@@ -144,7 +144,7 @@ Create a position weight matrix from a position frequency matrix `pfm`.
 
 The position weight matrix will be `log2.((pfm ./ sum(pfm, 1)) ./ prior)`.
 """
-function PWM(pfm::PFM{S}; prior = fill(1/4, 4)) where S <: Union{DNA,RNA}
+function PWM(pfm::PFM{S}; prior = fill(1 / 4, 4)) where {S <: Union{DNA, RNA}}
     if !all(x -> x > 0, prior)
         throw(ArgumentError("prior must be positive"))
     elseif sum(prior) ≉ 1
@@ -184,7 +184,7 @@ BioSequences.PWM{BioSymbols.DNA,Float64}:
 
 ```
 """
-function PWM{T}(pwm::AbstractMatrix) where T <: Union{DNA,RNA}
+function PWM{T}(pwm::AbstractMatrix) where {T <: Union{DNA, RNA}}
     return new_pwm(T, eltype(pwm), pwm)
 end
 
@@ -200,16 +200,16 @@ function Base.getindex(pwm::PWM, i::Integer)
     return getindex(pwm.data, i)
 end
 
-function Base.getindex(m::PWM{S}, s::S, j::Integer) where S<:Union{DNA,RNA}
+function Base.getindex(m::PWM{S}, s::S, j::Integer) where {S <: Union{DNA, RNA}}
     return m.data[index_nuc(s, j)]
 end
 
-function Base.show(io::IO, pwm::PWM{<:Union{DNA,RNA}})
-    show_nuc_matrix(io, pwm)
+function Base.show(io::IO, pwm::PWM{<:Union{DNA, RNA}})
+    return show_nuc_matrix(io, pwm)
 end
 
-function Base.show(io::IO, ::MIME"text/plain", m::PWM{<:Union{DNA,RNA}})
-    show_nuc_matrix(io, m)
+function Base.show(io::IO, ::MIME"text/plain", m::PWM{<:Union{DNA, RNA}})
+    return show_nuc_matrix(io, m)
 end
 
 """
@@ -230,14 +230,14 @@ function make_maxscore(pwm)
     len = size(pwm, 2)
     maxscore = Vector{eltype(pwm)}(undef, len)
     for j in len:-1:1
-        s = pwm[1,j]
+        s = pwm[1, j]
         for i in 2:size(pwm, 1)
-            s = max(s, pwm[i,j])
+            s = max(s, pwm[i, j])
         end
         if j == len
             maxscore[j] = s
         else
-            maxscore[j] = s + maxscore[j+1]
+            maxscore[j] = s + maxscore[j + 1]
         end
     end
     return maxscore
@@ -251,17 +251,17 @@ Calculate the PWM score starting from `seq[start]`.
 function scoreat(seq::BioSequence, pwm::PWM, start::Integer)
     check_pwm(seq, pwm)
     pwmlen = size(pwm, 2)
-    checkbounds(seq, start:start+pwmlen-1)
+    checkbounds(seq, start:(start + pwmlen - 1))
     score = zero(eltype(pwm))
-    @inbounds for j in 0:pwmlen-1
+    @inbounds for j in 0:(pwmlen - 1)
         x = seq[start + j]
         score += iscertain(x) ? pwm[j << 2 + trailing_zeros(x) + 1] : zero(score)
     end
     return score
 end
 
-function check_pwm(seq, pwm::PWM{S}) where S <: Union{DNA,RNA}
-    if size(pwm, 1) != 4
+function check_pwm(seq, pwm::PWM{S}) where {S <: Union{DNA, RNA}}
+    return if size(pwm, 1) != 4
         throw(ArgumentError("matrix must have four rows"))
     elseif eltype(seq) != S
         throw(ArgumentError("sequence and PWM must have the same element type"))
@@ -269,13 +269,13 @@ function check_pwm(seq, pwm::PWM{S}) where S <: Union{DNA,RNA}
 end
 
 # TODO: Have one version of search_nuc that searches backwards as well as forwards?
-function search_nuc(seq::BioSequence, first::Int, last::Int, pwm::PWM{<:Union{DNA,RNA},S}, threshold::S) where S<:Real
+function search_nuc(seq::BioSequence, first::Int, last::Int, pwm::PWM{<:Union{DNA, RNA}, S}, threshold::S) where {S <: Real}
     check_pwm(seq, pwm)
     checkbounds(seq, first:last)
     pwmlen = size(pwm, 2)
-    for p in first:last-pwmlen+1
+    for p in first:(last - pwmlen + 1)
         score = zero(eltype(pwm))
-        @inbounds for j in 0:pwmlen-1
+        @inbounds for j in 0:(pwmlen - 1)
             if score + pwm.maxscore[j + 1] < threshold
                 break
             end
@@ -289,13 +289,13 @@ function search_nuc(seq::BioSequence, first::Int, last::Int, pwm::PWM{<:Union{DN
     return nothing
 end
 
-function rsearch_nuc(seq::BioSequence, first::Int, last::Int, pwm::PWM{<:Union{DNA,RNA},S}, threshold::S) where S<:Real
+function rsearch_nuc(seq::BioSequence, first::Int, last::Int, pwm::PWM{<:Union{DNA, RNA}, S}, threshold::S) where {S <: Real}
     check_pwm(seq, pwm)
     checkbounds(seq, last:first)
     pwmlen = size(pwm, 2)
-    for p in first-pwmlen+1:-1:last
+    for p in (first - pwmlen + 1):-1:last
         score = zero(eltype(pwm))
-        @inbounds for j in 0:pwmlen-1
+        @inbounds for j in 0:(pwmlen - 1)
             if score + pwm.maxscore[j + 1] < threshold
                 break
             end
@@ -337,32 +337,33 @@ function search_nuc2(seq::BioSequence, first::Integer, last::Integer, pwm::PWM{<
 end
 =#
 
-function index_nuc(s::Union{DNA,RNA}, j::Integer)
+function index_nuc(s::Union{DNA, RNA}, j::Integer)
     if !iscertain(s)
         throw(ArgumentError(string("index symbol must be A, C, G or ", typeof(s) == DNA ? "T" : "U")))
     end
-    return (j-1) << 2 + (trailing_zeros(s)) + 1
+    return (j - 1) << 2 + (trailing_zeros(s)) + 1
 end
 
-function show_nuc_matrix(io::IO, m::Union{PFM{S},PWM{S}}) where S<:Union{DNA,RNA}
-    compact(x) = string(x ≥ 0 ? " " : "", sprint(show, x, context=:compact=>true))
+function show_nuc_matrix(io::IO, m::Union{PFM{S}, PWM{S}}) where {S <: Union{DNA, RNA}}
+    compact(x) = string(x ≥ 0 ? " " : "", sprint(show, x, context = :compact => true))
     cells = hcat(['A', 'C', 'G', S == DNA ? 'T' : 'U'], compact.(m.data))
-    width = maximum(length.(cells), dims=1)
+    width = maximum(length.(cells), dims = 1)
     print(io, summary(m), ':')
     for i in 1:size(cells, 1)
-        print(io, "\n ", rpad(cells[i,1], width[1]+1))
+        print(io, "\n ", rpad(cells[i, 1], width[1] + 1))
         for j in 2:size(cells, 2)
-            print(io, rpad(cells[i,j], width[j]+1))
+            print(io, rpad(cells[i, j], width[j] + 1))
         end
     end
+    return
 end
 
-struct PWMSearchQuery{S,T,R<:Real}
-    pwm::PWM{S,T}
+struct PWMSearchQuery{S, T, R <: Real}
+    pwm::PWM{S, T}
     threshold::R
 
-    global function new_pwmsearchquery(pwm::PWM{S,T}, threshold::R) where {S,T,R<:Real}
-        return new{S,T,R}(pwm, threshold)
+    global function new_pwmsearchquery(pwm::PWM{S, T}, threshold::R) where {S, T, R <: Real}
+        return new{S, T, R}(pwm, threshold)
     end
 end
 

@@ -11,7 +11,7 @@
     end
 
     standard_genetic_code_dict = let
-        d_ = Dict{String,Char}(
+        d_ = Dict{String, Char}(
             "AAA" => 'K', "AAC" => 'N', "AAG" => 'K', "AAU" => 'N',
             "ACA" => 'T', "ACC" => 'T', "ACG" => 'T', "ACU" => 'T',
             "AGA" => 'R', "AGC" => 'S', "AGG" => 'R', "AGU" => 'S',
@@ -30,11 +30,13 @@
             "UUA" => 'L', "UUC" => 'F', "UUG" => 'L', "UUU" => 'F',
         )
         code = Dict(map(RNA, Tuple(k)) => AminoAcid(v) for (k, v) in d_)
-        result = Dict(join(k) => Char(reference_aa(code, k))
-            for k in Iterators.product(alphabet(RNA), alphabet(RNA), alphabet(RNA)))
+        result = Dict(
+            join(k) => Char(reference_aa(code, k))
+                for k in Iterators.product(alphabet(RNA), alphabet(RNA), alphabet(RNA))
+        )
         for (k, v) in result
             if 'U' in k
-                result[replace(k, 'U'=>'T')] = v
+                result[replace(k, 'U' => 'T')] = v
             end
         end
         result
@@ -43,8 +45,8 @@
     function string_translate(seq::AbstractString)
         @assert length(seq) % 3 == 0
         aaseq = Vector{Char}(undef, div(length(seq), 3))
-        for i in 1:3:length(seq) - 3 + 1
-            aaseq[div(i, 3) + 1] = standard_genetic_code_dict[seq[i:i+2]]
+        for i in 1:3:(length(seq) - 3 + 1)
+            aaseq[div(i, 3) + 1] = standard_genetic_code_dict[seq[i:(i + 2)]]
         end
         return String(aaseq)
     end
@@ -60,8 +62,10 @@
         for (key, aa) in code
             @test Char(aa) == standard_genetic_code_dict[join(key)]
         end
-        for key in (UInt64(0), (RNA_G, RNA_C, RNA_N), (RNA_Gap, RNA_C, RNA_A),
-                    (DNA_A, DNA_T, DNA_G), (reinterpret(RNA, 0x10), RNA_A, RNA_A))
+        for key in (
+                UInt64(0), (RNA_G, RNA_C, RNA_N), (RNA_Gap, RNA_C, RNA_A),
+                (DNA_A, DNA_T, DNA_G), (reinterpret(RNA, 0x10), RNA_A, RNA_A),
+            )
             @test !haskey(code, key)
             @test get(code, key, nothing) === nothing
             @test_throws KeyError code[key]
@@ -80,8 +84,8 @@
         d[RNA_U, RNA_G, RNA_A] = AA_U
         d[RNA_U, RNA_A, RNA_G] = AA_O
         custom = GeneticCode("Custom", d)
-        @test translate(dna"TGATAG"; code=custom) == aa"UO"
-        @test translate(dna"TAR"; code=custom) == aa"X"
+        @test translate(dna"TGATAG"; code = custom) == aa"UO"
+        @test translate(dna"TAR"; code = custom) == aa"X"
         @test translate(dna"TAR") == aa"*"
         @test translate(dna"TGATAG") == aa"**"
         @test occursin("UGA: U", repr("text/plain", custom))
@@ -92,7 +96,7 @@
         @test ncbi_trans_table[1] === BioSequences.standard_genetic_code
         @test collect(keys(ncbi_trans_table)) == [1:6; 9:16; 21:25]
         @test length(ncbi_trans_table) == 19
-        @test translate(rna"UGA"; code=ncbi_trans_table[0x02]) == aa"W"
+        @test translate(rna"UGA"; code = ncbi_trans_table[0x02]) == aa"W"
         for id in (0, 7, 26, typemax(UInt), :invalid)
             @test !haskey(ncbi_trans_table, id)
             @test get(ncbi_trans_table, id, nothing) === nothing
@@ -102,13 +106,15 @@
     end
 
     @testset "Single codons" begin
-        @test translate((DNA_T, DNA_G, DNA_A); code=ncbi_trans_table[2]) == AA_W
-        @test translate((RNA_G, RNA_C, RNA_N); allow_ambiguous_aa=false) == AA_A
+        @test translate((DNA_T, DNA_G, DNA_A); code = ncbi_trans_table[2]) == AA_W
+        @test translate((RNA_G, RNA_C, RNA_N); allow_ambiguous_aa = false) == AA_A
         @test translate((DNA_A, DNA_A, DNA_N)) == AA_X
         @test_throws TranslationError(0, 3, BioSequences.AMBIGUOUS_TRANSLATION) translate(
-            (RNA_A, RNA_A, RNA_N); allow_ambiguous_aa=false)
+            (RNA_A, RNA_A, RNA_N); allow_ambiguous_aa = false
+        )
         @test_throws TranslationError(0, 2, BioSequences.GAP_IN_CODON) translate(
-            (DNA_N, DNA_Gap, DNA_Gap); allow_ambiguous_aa=false)
+            (DNA_N, DNA_Gap, DNA_Gap); allow_ambiguous_aa = false
+        )
         @test_throws ArgumentError translate((reinterpret(RNA, 0x10), RNA_A, RNA_A))
     end
 
@@ -157,15 +163,15 @@
         end
         @test_throws DimensionMismatch try_translate!(aa"", dna"ATG")
         for (seq, index, kind) in (
-            (rna"GUG-AA", 4, BioSequences.GAP_IN_CODON),
-            (view(dna"AGTGN-A", 2:7), 5, BioSequences.GAP_IN_CODON),
-            (dna"GTGAA-", 6, BioSequences.GAP_IN_CODON),
-            (rna"GUGNAA", 4, BioSequences.AMBIGUOUS_TRANSLATION),
-            (dna"GTGANN", 5, BioSequences.AMBIGUOUS_TRANSLATION),
-            (rna"GUGAAN", 6, BioSequences.AMBIGUOUS_TRANSLATION),
-        )
+                (rna"GUG-AA", 4, BioSequences.GAP_IN_CODON),
+                (view(dna"AGTGN-A", 2:7), 5, BioSequences.GAP_IN_CODON),
+                (dna"GTGAA-", 6, BioSequences.GAP_IN_CODON),
+                (rna"GUGNAA", 4, BioSequences.AMBIGUOUS_TRANSLATION),
+                (dna"GTGANN", 5, BioSequences.AMBIGUOUS_TRANSLATION),
+                (rna"GUGAAN", 6, BioSequences.AMBIGUOUS_TRANSLATION),
+            )
             err = TranslationError(1, index, kind)
-            opts = (; allow_ambiguous_aa=false)
+            opts = (; allow_ambiguous_aa = false)
             @test try_translate!(dst, seq; opts...) === err
             @test length(dst) == 2 && dst[1] == AA_V
             @test_throws err translate!(dst, seq; opts...)
@@ -173,7 +179,7 @@
             @test occursin("nucleotide $index", sprint(showerror, err))
         end
         @test try_translate!(dst, dna"---") === TranslationError(0, 1, BioSequences.GAP_IN_CODON)
-        @test try_translate!(dst, rna"GCN"; allow_ambiguous_aa=false) === dst
+        @test try_translate!(dst, rna"GCN"; allow_ambiguous_aa = false) === dst
         @test dst == aa"A"
         @test try_translate!(dst, LongRNA{2}("GUG")) === dst
         @test dst == aa"V"
@@ -218,7 +224,7 @@
 
     @test_throws TranslationError translate(rna"ACGUACGU")  # can't translate non-multiples of three
     # can't translate N
-    @test_throws TranslationError translate(rna"ACGUACGNU", allow_ambiguous_aa=false)
+    @test_throws TranslationError translate(rna"ACGUACGNU", allow_ambiguous_aa = false)
 
     # Can't translate gaps
     @test_throws TranslationError translate(dna"A-G")
@@ -231,5 +237,5 @@
     # Test views
     seq = dna"TAGTGCNTAGDACGGGWAAABCCGTAC"
     @test translate(view(seq, 1:0)) == aa""
-    @test translate(LongSubSeq{RNAAlphabet{4}}(seq, 2:length(seq)-2)) == translate(seq[2:end-2])
+    @test translate(LongSubSeq{RNAAlphabet{4}}(seq, 2:(length(seq) - 2))) == translate(seq[2:(end - 2)])
 end

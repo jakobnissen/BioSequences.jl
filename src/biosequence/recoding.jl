@@ -33,7 +33,7 @@ struct GenericRecoding <: RecodingScheme end
 has_utf8_codeunits(::Type) = false
 has_utf8_codeunits(::Type{String}) = true
 has_utf8_codeunits(::Type{<:StringView}) = true
-has_utf8_codeunits(::Type{SubString{S}}) where S = has_utf8_codeunits(S)
+has_utf8_codeunits(::Type{SubString{S}}) where {S} = has_utf8_codeunits(S)
 
 # The scheme between two alphabets, regardless of the sequence types. It also
 # decides which alphabets a LongSubSeq can reinterpret its parent as.
@@ -48,7 +48,7 @@ end
 
 # The entry point for choosing how to read a source. This depends only on types,
 # so the compiler can resolve it and remove the untaken branches.
-function RecodingScheme(dst::Alphabet, ::Type{S}) where S
+function RecodingScheme(dst::Alphabet, ::Type{S}) where {S}
     if S <: BioSequence && encoded_data_eltype(S) === UInt
         return recoding_scheme(dst, Alphabet(S))
     elseif S <: AbstractString && has_utf8_codeunits(S) && codetype(dst) isa AsciiAlphabet

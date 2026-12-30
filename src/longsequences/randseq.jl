@@ -119,7 +119,7 @@ VFMHSIRMIRLMVHRSWKMHSARHVNFIRCQDKKWKSADGIYTDICKYSM
 ```
 """
 function randseq(rng::AbstractRNG, A::Alphabet, len::Integer)
-    rand!(rng, LongSequence{typeof(A)}(undef, len))
+    return rand!(rng, LongSequence{typeof(A)}(undef, len))
 end
 
 """
@@ -138,7 +138,7 @@ CUNGGGCCCGGGNAAACGUGGUACACCCUGUUAAUAUCAACNNGCGCUNU
 ```
 """
 function randseq(rng::AbstractRNG, A::Alphabet, sp::Sampler, len::Integer)
-    rand!(rng, LongSequence{typeof(A)}(undef, len), sp)
+    return rand!(rng, LongSequence{typeof(A)}(undef, len), sp)
 end
 
 function Random.rand!(rng::AbstractRNG, seq::LongSequence{A}) where {A}

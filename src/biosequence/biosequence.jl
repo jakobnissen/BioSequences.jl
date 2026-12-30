@@ -39,7 +39,7 @@ Furthermore, mutable sequences should implement
 
 For compatibility with existing `Alphabet`s, the encoded data eltype must be `UInt`.
 """
-abstract type BioSequence{A<:Alphabet} end
+abstract type BioSequence{A <: Alphabet} end
 
 Base.String(seq::BioSequence) = _string(seq, codetype(Alphabet(seq)))
 
@@ -55,12 +55,12 @@ If the `mutable` flag is set, also check the mutable interface.
 If the `compat` flag is set, check for compatibility with existing alphabets.
 """
 function has_interface(
-    ::Type{BioSequence},
-    ::Type{T},
-    syms::Vector,
-    mutable::Bool,
-    compat::Bool=true
-) where {T <: BioSequence}
+        ::Type{BioSequence},
+        ::Type{T},
+        syms::Vector,
+        mutable::Bool,
+        compat::Bool = true
+    ) where {T <: BioSequence}
     try
         isempty(syms) && error("Vector syms must not be empty")
         first(syms) isa eltype(T) || error("Vector is of wrong element type")
@@ -106,9 +106,9 @@ Base.empty(x::BioSequence) = empty(typeof(x))
 BitsPerSymbol(x::BioSequence) = BitsPerSymbol(Alphabet(typeof(x)))
 bits_per_symbol(::Type{T}) where {T <: BioSequence} = bits_per_symbol(Alphabet(T))
 bits_per_symbol(x::BioSequence) = bits_per_symbol(typeof(x))
-Base.hash(s::BioSequence, x::UInt) = foldl((a, b) -> hash(b, a), s, init=x)
+Base.hash(s::BioSequence, x::UInt) = foldl((a, b) -> hash(b, a), s, init = x)
 
-function Base.similar(seq::BioSequence, len::Integer=length(seq))
+function Base.similar(seq::BioSequence, len::Integer = length(seq))
     return typeof(seq)(undef, len)
 end
 
@@ -130,13 +130,13 @@ function join!(seq::BioSequence, it::Union{AbstractArray, AbstractSet, Tuple})
     if any(x -> x === seq, it)
         it = [x === seq ? snapshot_source(x) : x for x in it]
     end
-    len = sum(joinlen, it, init=0)
+    len = sum(joinlen, it, init = 0)
     fit_length!(seq, len)
     # Check after resizing, when seq covers exactly the symbols to be written.
     if any(x -> overlaps(seq, x), it)
         it = [unalias(seq, x) for x in it]
     end
-    _join!(seq, it, len)
+    return _join!(seq, it, len)
 end
 
 """
@@ -170,12 +170,12 @@ function _join!(seq::BioSequence, it, target_len::Int)
         if i isa BioSymbol
             seq[len + 1] = i
         else
-            copyto!(region(seq, len+1:len+pluslen), i)
+            copyto!(region(seq, (len + 1):(len + pluslen)), i)
         end
         len += pluslen
     end
     len == target_len || throw(ArgumentError("collection changed while joining"))
-    seq
+    return seq
 end
 
 """
@@ -193,8 +193,8 @@ TAGAAC
 See also [`join!`](@ref).
 """
 function Base.join(::Type{T}, it::Union{AbstractArray, AbstractSet, Tuple}) where {T <: BioSequence}
-    len = sum(joinlen, it, init=0)
-    _join!(T(undef, len), it, len)
+    len = sum(joinlen, it, init = 0)
+    return _join!(T(undef, len), it, len)
 end
 
 # length is intentionally not implemented for BioSymbol
@@ -210,7 +210,7 @@ Base.:^(x::BioSequence, n::Integer) = repeat(x, n)
 # Concatenation and Base.repeat operators
 function Base.:*(fst::BioSequence, rest::BioSequence...)
     T = owning_type(fst)
-    join(T, (fst, rest...))
+    return join(T, (fst, rest...))
 end
 
 """

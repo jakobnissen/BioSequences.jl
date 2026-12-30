@@ -5,17 +5,17 @@
     @test BioSequences.has_interface(BioSequence, LongRNA{4}, [RNA_G], true)
     @test BioSequences.has_interface(BioSequence, LongAA, [AA_G], true)
 
-	seq = LongSequence{DNAAlphabet{2}}()
-	@test isempty(seq)
+    seq = LongSequence{DNAAlphabet{2}}()
+    @test isempty(seq)
 
-	@test similar(seq) == seq
+    @test similar(seq) == seq
 
-	seq = LongSequence{DNAAlphabet{2}}([DNA(i) for i in "TAGCA"])
-	@test seq isa LongSequence
-	@test seq isa LongSequence{DNAAlphabet{2}}
-	sim = similar(seq)
-	@test typeof(sim) == typeof(seq)
-	@test length(sim) == length(seq)
+    seq = LongSequence{DNAAlphabet{2}}([DNA(i) for i in "TAGCA"])
+    @test seq isa LongSequence
+    @test seq isa LongSequence{DNAAlphabet{2}}
+    sim = similar(seq)
+    @test typeof(sim) == typeof(seq)
+    @test length(sim) == length(seq)
 
     # Construct from other sequences
     seq = LongAA("AGCTVMN")
@@ -60,7 +60,7 @@ end # testset
     test_copy!(AminoAcidAlphabet, random_aa(18))
 
     #  Also works across nucleotide types!
-    for N in (2,4)
+    for N in (2, 4)
         src = ResizableSeq{DNAAlphabet{N}}(random_dna(33, [0.25, 0.25, 0.25, 0.25]))
         dst = ResizableSeq{RNAAlphabet{N}}(random_rna(31, [0.25, 0.25, 0.25, 0.25]))
         copy!(dst, src)
@@ -84,8 +84,10 @@ end
     end
 
     test_copyto!1(DNAAlphabet{4}, random_dna(19), DNAAlphabet{4}, random_dna(17))
-    test_copyto!1(RNAAlphabet{2}, random_rna(31, [0.25, 0.25, 0.25, 0.25]),
-                  RNAAlphabet{2}, random_rna(11, [0.25, 0.25, 0.25, 0.25]))
+    test_copyto!1(
+        RNAAlphabet{2}, random_rna(31, [0.25, 0.25, 0.25, 0.25]),
+        RNAAlphabet{2}, random_rna(11, [0.25, 0.25, 0.25, 0.25])
+    )
     test_copyto!1(AminoAcidAlphabet, random_aa(61), AminoAcidAlphabet, random_aa(61))
 
     function test_copyto2!(A, F)
@@ -95,7 +97,7 @@ end
             src = LongSequence{A}(F(len))
             dst = LongSequence{A}(F(len))
             copyto!(dst, start, src, start + 1, N)
-            @test String(dst[start:start+N-1]) == String(src[start+1:start+N])
+            @test String(dst[start:(start + N - 1)]) == String(src[(start + 1):(start + N)])
         end
     end
 
@@ -122,7 +124,7 @@ end
         @test String(copy(src)) == String(copy!(copy(seq), src))
     end
 
-    probs = [0.25, 0.25, 0.25, 0.25, 0.00]
+    probs = [0.25, 0.25, 0.25, 0.25, 0.0]
     dna2 = ResizableSeq{DNAAlphabet{2}}(undef, 6)
     dna4 = ResizableSeq{DNAAlphabet{4}}(undef, 6)
     rna2 = ResizableSeq{RNAAlphabet{2}}(undef, 6)
@@ -143,11 +145,11 @@ end
     @testset "String copying preserves surrounding symbols" begin
         for T in (LongDNA{2}, LongDNA{4}, LongRNA{2}, LongRNA{4}, LongAA)
             for len in (0, 1, 16, 17, 32, 33), offset in (0, 1, 17)
-                for src in ("G"^len, SubString("X" * "G"^len * "X", 2:len+1))
+                for src in ("G"^len, SubString("X" * "G"^len * "X", 2:(len + 1)))
                     seq = T("C"^64)
-                    dst = iszero(offset) ? seq : view(seq, offset+1:offset+len+1)
+                    dst = iszero(offset) ? seq : view(seq, (offset + 1):(offset + len + 1))
                     @test copyto!(dst, src) === dst
-                    @test String(seq) == "C"^offset * "G"^len * "C"^(64-offset-len)
+                    @test String(seq) == "C"^offset * "G"^len * "C"^(64 - offset - len)
                 end
             end
         end
@@ -163,7 +165,7 @@ end
         @test String(src[1:length(src)]) == String(copy(src))
     end
 
-    probs = [0.25, 0.25, 0.25, 0.25, 0.00]
+    probs = [0.25, 0.25, 0.25, 0.25, 0.0]
     dna2 = LongDNA{2}(undef, 50)
     dna4 = LongDNA{4}(undef, 50)
     rna2 = LongRNA{2}(undef, 50)
@@ -185,7 +187,7 @@ end
             for doff in (1, 5)
                 for N in (0, 5, 18, 30)
                     copyto!(seq, doff, src, soff, N)
-                    @test String(seq[doff:doff+N-1]) == String(src[soff:soff+N-1])
+                    @test String(seq[doff:(doff + N - 1)]) == String(src[soff:(soff + N - 1)])
                 end
             end
         end
@@ -227,7 +229,7 @@ end
         chunks = [random_aa(rand(1:100)) for _ in 1:n]
         test_concatenation(AminoAcidAlphabet, chunks)
 
-        probs = [0.25, 0.25, 0.25, 0.25, 0.00]
+        probs = [0.25, 0.25, 0.25, 0.25, 0.0]
         chunks = [random_dna(rand(1:100), probs) for _ in 1:n]
         test_concatenation(DNAAlphabet{2}, chunks)
 
@@ -241,8 +243,8 @@ end
         start = rand(1:length(chunk))
         stop = rand(start:length(chunk))
         n = rand(1:10)
-        str = chunk[start:stop] ^ n
-        seq = LongSequence{A}(chunk)[start:stop] ^ n
+        str = chunk[start:stop]^n
+        seq = LongSequence{A}(chunk)[start:stop]^n
         @test String(seq) == uppercase(str)
     end
 
@@ -256,7 +258,7 @@ end
         chunk = random_aa(rand(1:100))
         test_repetition(AminoAcidAlphabet, chunk)
 
-        probs = [0.25, 0.25, 0.25, 0.25, 0.00]
+        probs = [0.25, 0.25, 0.25, 0.25, 0.0]
         chunk = random_dna(rand(1:100), probs)
         test_repetition(DNAAlphabet{2}, chunk)
 
@@ -266,7 +268,7 @@ end
 end
 
 @testset "Join" begin
-    function test_join(::Type{T}, seqs, result) where T
+    function test_join(::Type{T}, seqs, result) where {T}
         @test join(T, seqs) == result
         @test join!(ResizableSeq(T()), seqs) == result
         long_seq = ResizableSeq{typeof(Alphabet(T))}(undef, 1000)
@@ -345,10 +347,10 @@ end
     @testset "Mixed nucleotide encodings" begin
         for n in (0, 1, 15, 16, 17, 31, 32, 33, 63, 64, 65, 257)
             text = ("ATGCC"^52)[1:n]
-            a = view(LongDNA{2}("CCC" * text * "G"), 4:n+3)
+            a = view(LongDNA{2}("CCC" * text * "G"), 4:(n + 3))
             for T in (LongRNA{2}, LongRNA{4})
                 parent = T("G" * replace(text, 'T' => 'U') * "C")
-                b = view(parent, 2:n+1)
+                b = view(parent, 2:(n + 1))
                 @test a == b && b == a
                 @test a != parent
                 for i in unique((1, 16, 17, 32, 33, n))
@@ -369,7 +371,7 @@ end
         @test dna"ACTGN" == dna"ACTGN"
         @test dna"ACTGN" != dna"ACTGA"
         @test dna"ACTGN" != dna"ACTG"
-        @test dna"ACTG"  != dna"ACTGN"
+        @test dna"ACTG" != dna"ACTGN"
 
         a = dna"ACGTNACGTN"
         b = dna"""
@@ -393,7 +395,7 @@ end
         @test rna"ACUGN" == rna"ACUGN"
         @test rna"ACUGN" != rna"ACUGA"
         @test rna"ACUGN" != rna"ACUG"
-        @test rna"ACUG"  != rna"ACUGN"
+        @test rna"ACUG" != rna"ACUGN"
 
         a = rna"ACUGNACUGN"
         b = rna"""

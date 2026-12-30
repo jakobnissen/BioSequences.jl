@@ -7,7 +7,7 @@
     for (a, b) in it
         y += @inline body(a, b)
     end
-    y 
+    return y
 end
 
 @inline function counter_1seq(partial::Function, body::Function, seq::SeqOrView)
@@ -17,7 +17,7 @@ end
     @inbounds for i in chunk_start:chunk_end
         y += @inline body(data[i])
     end
-    y
+    return y
 end
 
 """
@@ -125,7 +125,7 @@ Base.count(::typeof(isgap), seq::BioSequence) = _n_gaps(seq)
 
 @deprecate(
     Base.count(::typeof(isgap), a::BioSequence, b::BioSequence),
-    count(((i,j),) -> isgap(i) | isgap(j), zip(a, b)),
+    count(((i, j),) -> isgap(i) | isgap(j), zip(a, b)),
     false
 )
 
@@ -157,7 +157,7 @@ Base.count(::typeof(isambiguous), seq::BioSequence) = _n_ambiguous(seq)
 
 @deprecate(
     Base.count(::typeof(isambiguous), a::BioSequence, b::BioSequence),
-    count(((i,j),) -> isambiguous(i) | isambiguous(j), zip(a, b)),
+    count(((i, j),) -> isambiguous(i) | isambiguous(j), zip(a, b)),
     false
 )
 
@@ -190,7 +190,7 @@ Base.count(::typeof(iscertain), seq::BioSequence) = _n_certain(seq)
 
 @deprecate(
     Base.count(::typeof(iscertain), a::BioSequence, b::BioSequence),
-    count(((i,j),) -> iscertain(i) & iscertain(j), zip(a, b)),
+    count(((i, j),) -> iscertain(i) & iscertain(j), zip(a, b)),
     false
 )
 
@@ -219,7 +219,7 @@ end
 )
 
 @noinline function depwarn_lengths()
-    Base.depwarn(
+    return Base.depwarn(
         "Calling `mismatches` with sequences of differing lengths is deprecated,
         and will throw an exception in a future release of BioSequences.",
         :mismatches
@@ -228,7 +228,7 @@ end
 
 function mismatches_inner(a::BioSequence, b::BioSequence)
     length(a) == length(b) || depwarn_lengths()
-    count_naive(!=, a, b)
+    return count_naive(!=, a, b)
 end
 
 # Compile-time check with conservative fallback to `false`
@@ -237,7 +237,7 @@ Base.@assume_effects :foldable function known_disjoint(a::KNOWN_ALPHABETS, b::KN
     for i in a, j in b
         i == j && return false
     end
-    true
+    return true
 end
 
 known_disjoint(::Alphabet, ::Alphabet) = false
@@ -246,7 +246,7 @@ known_disjoint(::Alphabet, ::Alphabet) = false
 # if the alphabets don't overlap, e.g. DNAAlphabet{2} and RNAAlphabet{4}.
 # In this case, the result will always be zero.
 function mismatches(a::BioSequence{A}, b::BioSequence{B}) where {A, B}
-    known_disjoint(A(), B()) ? min(length(a), length(b)) : mismatches_inner(a, b)
+    return known_disjoint(A(), B()) ? min(length(a), length(b)) : mismatches_inner(a, b)
 end
 
 _n_ambiguous(seq::BioSequence) = count_naive(isambiguous, seq)
@@ -261,7 +261,7 @@ _n_ambiguous(s::TwoBitSeq) = 0
 _n_gaps(s::TwoBitSeq) = 0
 
 function matches(a::BioSequence, b::BioSequence)
-    min(length(a), length(b)) - mismatches(a, b)
+    return min(length(a), length(b)) - mismatches(a, b)
 end
 
 _n_gaps(s::BioSequence) = count_naive(isgap, s)
@@ -277,7 +277,7 @@ function mismatches_inner(a::SeqOrView{A}, b::SeqOrView{A}) where {A <: NucleicA
         count_nonzero_bitpairs((ch1 & mask) ⊻ (ch2 & mask))
     end
     body = (i, j) -> count_nonzero_bitpairs(i ⊻ j)
-    counter_2seq(tail, body, a, b)
+    return counter_2seq(tail, body, a, b)
 end
 
 function mismatches_inner(a::SeqOrView{A}, b::SeqOrView{A}) where {A <: NucleicAcidAlphabet{4}}
@@ -287,7 +287,7 @@ function mismatches_inner(a::SeqOrView{A}, b::SeqOrView{A}) where {A <: NucleicA
         count_nonzero_nibbles((ch1 & mask) ⊻ (ch2 & mask))
     end
     body = (i, j) -> count_nonzero_nibbles(i ⊻ j)
-    counter_2seq(tail, body, a, b)
+    return counter_2seq(tail, body, a, b)
 end
 
 function _n_gc(seq::Union{TwoBit, FourBit})
@@ -296,7 +296,7 @@ function _n_gc(seq::Union{TwoBit, FourBit})
         gc_bitcount(chunk & mask, Alphabet(seq))
     end
     body = i -> gc_bitcount(i, Alphabet(seq))
-    counter_1seq(tail, body, seq)
+    return counter_1seq(tail, body, seq)
 end
 
 function _n_ambiguous(seq::FourBit)
@@ -305,7 +305,7 @@ function _n_ambiguous(seq::FourBit)
         ambiguous_bitcount(chunk & mask, Alphabet(seq))
     end
     body = i -> ambiguous_bitcount(i, Alphabet(seq))
-    counter_1seq(tail, body, seq)
+    return counter_1seq(tail, body, seq)
 end
 
 function _n_certain(seq::FourBit)
@@ -314,7 +314,7 @@ function _n_certain(seq::FourBit)
         certain_bitcount(chunk & mask, Alphabet(seq))
     end
     body = i -> certain_bitcount(i, Alphabet(seq))
-    counter_1seq(tail, body, seq)
+    return counter_1seq(tail, body, seq)
 end
 
 function mismatches_inner(a::SeqOrView{AminoAcidAlphabet}, b::SeqOrView{AminoAcidAlphabet})
@@ -324,7 +324,7 @@ function mismatches_inner(a::SeqOrView{AminoAcidAlphabet}, b::SeqOrView{AminoAci
         count_compared_bytes(!iszero, (ch1 & mask) ⊻ (ch2 & mask))
     end
     body = (i, j) -> count_compared_bytes(!iszero, i ⊻ j)
-    counter_2seq(tail, body, a, b)
+    return counter_2seq(tail, body, a, b)
 end
 
 function _n_ambiguous(seq::SeqOrView{AminoAcidAlphabet})
@@ -333,7 +333,7 @@ function _n_ambiguous(seq::SeqOrView{AminoAcidAlphabet})
         ambiguous_bitcount(chunk & mask, AminoAcidAlphabet())
     end
     body = i -> ambiguous_bitcount(i, AminoAcidAlphabet())
-    counter_1seq(tail, body, seq)
+    return counter_1seq(tail, body, seq)
 end
 
 function _n_certain(seq::SeqOrView{AminoAcidAlphabet})
@@ -342,7 +342,7 @@ function _n_certain(seq::SeqOrView{AminoAcidAlphabet})
         count_compared_bytes(<(0x16), chunk | mask)
     end
     body = i -> count_compared_bytes(<(0x16), i)
-    counter_1seq(tail, body, seq)
+    return counter_1seq(tail, body, seq)
 end
 
 function count_symbol(seq::BioSequence, sym::BioSymbol)
@@ -352,7 +352,7 @@ function count_symbol(seq::BioSequence, sym::BioSymbol)
     for i in seq
         n += (i == sym)::Bool
     end
-    n
+    return n
 end
 
 function count_symbol(seq::SeqOrView, sym::BioSymbol)
@@ -363,33 +363,35 @@ function count_symbol(seq::SeqOrView, sym::BioSymbol)
         count_encoding(masked, enc, BitsPerSymbol(seq))
     end
     body = i -> count_encoding(i, enc, BitsPerSymbol(seq))
-    counter_1seq(tail, body, seq)
+    return counter_1seq(tail, body, seq)
 end
 
 function Base.count(
-    pred::Base.Fix2{<:Union{typeof(==), typeof(isequal)}, <: BioSymbol},
-    s::BioSequence
-)
-    count_symbol(s, pred.x)
+        pred::Base.Fix2{<:Union{typeof(==), typeof(isequal)}, <:BioSymbol},
+        s::BioSequence
+    )
+    return count_symbol(s, pred.x)
 end
 
 ## Deprecate weird two-arg methods
 for (sym, op, joiner) in [
-    (:n_ambiguous, :isambiguous, :|),
-    (:n_gaps, :isgap, :|),
-    (:n_certain, :iscertain, :&),
-]
-    for (A, B) in [
-        (:BioSequence, :BioSequence),
-        (:FourBit, :FourBit),
-        (:FourBit, :TwoBit),
-        (:TwoBit, :FourBit),
-        (:TwoBit, :TwoBit),
+        (:n_ambiguous, :isambiguous, :|),
+        (:n_gaps, :isgap, :|),
+        (:n_certain, :iscertain, :&),
     ]
-        @eval(@deprecate(
-            $(sym)(a::$(A), b::$(B)),
-            count(((i,j),) -> $(joiner)($(op)(i), $(op)(j)), zip(a, b)),
-        ))
+    for (A, B) in [
+            (:BioSequence, :BioSequence),
+            (:FourBit, :FourBit),
+            (:FourBit, :TwoBit),
+            (:TwoBit, :FourBit),
+            (:TwoBit, :TwoBit),
+        ]
+        @eval(
+            @deprecate(
+                $(sym)(a::$(A), b::$(B)),
+                count(((i, j),) -> $(joiner)($(op)(i), $(op)(j)), zip(a, b)),
+            )
+        )
     end
     for T in [:BioSequence, TwoBit, FourBit, :(SeqOrView{<:AminoAcidAlphabet})]
         @eval(@deprecate($(sym)(a::$(T)), count($(op), a)))

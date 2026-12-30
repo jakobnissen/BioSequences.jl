@@ -32,7 +32,7 @@
             test_reverse(RNAAlphabet{4}, random_rna(len))
             test_reverse(AminoAcidAlphabet, random_aa(len))
 
-            probs = [0.25, 0.25, 0.25, 0.25, 0.00]
+            probs = [0.25, 0.25, 0.25, 0.25, 0.0]
             test_reverse(DNAAlphabet{2}, random_dna(len, probs))
             test_reverse(RNAAlphabet{2}, random_rna(len, probs))
         end
@@ -43,7 +43,7 @@
             test_dna_complement(DNAAlphabet{4}, random_dna(len))
             test_rna_complement(RNAAlphabet{4}, random_rna(len))
 
-            probs = [0.25, 0.25, 0.25, 0.25, 0.00]
+            probs = [0.25, 0.25, 0.25, 0.25, 0.0]
             test_dna_complement(DNAAlphabet{2}, random_dna(len, probs))
             test_rna_complement(RNAAlphabet{2}, random_rna(len, probs))
         end
@@ -61,7 +61,7 @@
             test_dna_revcomp(DNAAlphabet{4}, random_dna(len))
             test_rna_revcomp(RNAAlphabet{4}, random_rna(len))
 
-            probs = [0.25, 0.25, 0.25, 0.25, 0.00]
+            probs = [0.25, 0.25, 0.25, 0.25, 0.0]
             test_dna_revcomp(DNAAlphabet{2}, random_dna(len, probs))
             test_rna_revcomp(RNAAlphabet{2}, random_rna(len, probs))
         end
@@ -88,8 +88,8 @@
         seq = ungap!(ResizableSeq(dna"ACTG-----------CCAG"))
         @test String(reverse_complement(seq)) == reverse(dna_complement(String(seq)))
 
-	slice = randdnaseq(10)[2:9]
-	@test reverse_complement(reverse_complement(slice)) == slice
+        slice = randdnaseq(10)[2:9]
+        @test reverse_complement(reverse_complement(slice)) == slice
     end
 
     @testset "Map" begin

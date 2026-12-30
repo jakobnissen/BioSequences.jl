@@ -7,14 +7,14 @@
 ### This file is a part of BioJulia.
 ### License is MIT: https://github.com/BioJulia/BioSequences.jl/blob/master/LICENSE.md
 
-@inline seq_data_len(s::LongSequence{A}) where A = seq_data_len(A, length(s))
+@inline seq_data_len(s::LongSequence{A}) where {A} = seq_data_len(A, length(s))
 
-@inline function seq_data_len(::Type{A}, len::Integer) where A <: Alphabet
+@inline function seq_data_len(::Type{A}, len::Integer) where {A <: Alphabet}
     iszero(bits_per_symbol(A())) && return 0
     return cld(len, div(64, bits_per_symbol(A())))
 end
 
-function LongSequence{A}(::UndefInitializer, len::Integer) where {A<:Alphabet}
+function LongSequence{A}(::UndefInitializer, len::Integer) where {A <: Alphabet}
     if len < 0
         throw(ArgumentError("len must be non-negative"))
     end
@@ -62,8 +62,8 @@ end
 Base.empty(::Type{T}) where {T <: OwnedSeq} = T(undef, 0)
 (::Type{T})() where {T <: OwnedSeq} = empty(T)
 
-LongSequence(seq::BioSequence{A}) where A = LongSequence{A}(seq)
-ResizableSeq(seq::BioSequence{A}) where A = ResizableSeq{A}(seq)
+LongSequence(seq::BioSequence{A}) where {A} = LongSequence{A}(seq)
+ResizableSeq(seq::BioSequence{A}) where {A} = ResizableSeq{A}(seq)
 
 function (::Type{T})(src::RecodingSource) where {A, T <: OwnedSeq{A}}
     scheme, input = prepare_source(A(), src)
@@ -104,5 +104,5 @@ ERROR: cannot encode '#' in AminoAcidAlphabet
 function bioseq(s::AbstractString)
     A = guess_alphabet(s)
     A isa Integer && throw(EncodeError(AminoAcidAlphabet(), s[A]))
-    LongSequence{typeof(A)}(s)
+    return LongSequence{typeof(A)}(s)
 end

@@ -29,33 +29,33 @@ struct BitIndex{N, W}
     val::UInt64
 end
 
-BitsPerSymbol(::BitIndex{N, W}) where {N,W} = BitsPerSymbol{N}()
-bits_per_symbol(::BitIndex{N, W}) where {N,W} = N
+BitsPerSymbol(::BitIndex{N, W}) where {N, W} = BitsPerSymbol{N}()
+bits_per_symbol(::BitIndex{N, W}) where {N, W} = N
 
-bitindex(B::BitsPerSymbol, ::Type{W}, i::Integer) where W = bitindex(B, W, Int(i)::Int)
+bitindex(B::BitsPerSymbol, ::Type{W}, i::Integer) where {W} = bitindex(B, W, Int(i)::Int)
 
-@inline function bitindex(::BitsPerSymbol{N}, ::Type{W}, i::Union{Int, UInt}) where {N,W}
+@inline function bitindex(::BitsPerSymbol{N}, ::Type{W}, i::Union{Int, UInt}) where {N, W}
     return BitIndex{N, W}(((i - 1) % UInt) << trailing_zeros(N))
 end
 
-bitwidth(::Type{W}) where W = 8*sizeof(W)
-@inline index_shift(::BitIndex{N,W}) where {N,W} = trailing_zeros(bitwidth(W))
-@inline offset_mask(::BitIndex{N,W}) where {N,W} = UInt8(bitwidth(W)) - 0x01
+bitwidth(::Type{W}) where {W} = 8 * sizeof(W)
+@inline index_shift(::BitIndex{N, W}) where {N, W} = trailing_zeros(bitwidth(W))
+@inline offset_mask(::BitIndex{N, W}) where {N, W} = UInt8(bitwidth(W)) - 0x01
 
 @inline index(i::BitIndex) = (i.val >> index_shift(i)) + 1
 @inline offset(i::BitIndex) = i.val & offset_mask(i)
 
-Base.:+(i::BitIndex{N,W}, n::Integer) where {N,W} = BitIndex{N,W}(i.val + n)
-Base.:-(i::BitIndex{N,W}, n::Integer) where {N,W} = BitIndex{N,W}(i.val - n)
+Base.:+(i::BitIndex{N, W}, n::Integer) where {N, W} = BitIndex{N, W}(i.val + n)
+Base.:-(i::BitIndex{N, W}, n::Integer) where {N, W} = BitIndex{N, W}(i.val - n)
 Base.:-(i1::BitIndex, i2::BitIndex) = i1.val - i2.val
 Base.:(==)(i1::BitIndex, i2::BitIndex) = i1.val == i2.val
 Base.isless(i1::BitIndex, i2::BitIndex) = isless(i1.val, i2.val)
 
-@inline function nextposition(i::BitIndex{N,W}) where {N,W}
+@inline function nextposition(i::BitIndex{N, W}) where {N, W}
     return i + N
 end
 
-@inline function prevposition(i::BitIndex{N,W}) where {N,W}
+@inline function prevposition(i::BitIndex{N, W}) where {N, W}
     return i - N
 end
 
@@ -72,7 +72,7 @@ end
 Base.show(io::IO, i::BitIndex) = print(io, '(', index(i), ", ", offset(i), ')')
 
 "Extract the element stored in a packed bitarray referred to by bidx."
-@inline function extract_encoded_element(bidx::BitIndex{N,W}, data::Union{AbstractArray{W}, Tuple{Vararg{W}}}) where {N,W}
+@inline function extract_encoded_element(bidx::BitIndex{N, W}, data::Union{AbstractArray{W}, Tuple{Vararg{W}}}) where {N, W}
     chunk = (@inbounds data[index(bidx)]) >> offset(bidx)
     return chunk & bitmask(bidx)
 end
@@ -87,5 +87,5 @@ end
 
 # Create a bit mask filling least significant N bits.
 # This is used in the extract_encoded_element function.
-bitmask(::BitIndex{N,W}) where {N, W} = bitmask(W, N)
+bitmask(::BitIndex{N, W}) where {N, W} = bitmask(W, N)
 bitmask(n::Integer) = bitmask(UInt64, n)

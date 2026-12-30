@@ -1,4 +1,3 @@
-
 # Sequences to Matrix
 # -------------------
 
@@ -46,7 +45,7 @@ julia> seqmatrix(seqs, :site)
   DNA_A  DNA_T  DNA_C  DNA_G
 ```
 """
-function seqmatrix(vseq::AbstractVector{<:SeqOrView{A}}, major::Symbol) where {A<:Alphabet}
+function seqmatrix(vseq::AbstractVector{<:SeqOrView{A}}, major::Symbol) where {A <: Alphabet}
     nseqs = length(vseq)
     @assert nseqs > 0 throw(ArgumentError("Vector of BioSequence{$A} is empty."))
     nsites = length(vseq[1])
@@ -114,7 +113,7 @@ julia> seqmatrix(seqs, :seq, UInt8)
  0x01  0x08  0x02  0x04
 ```
 """
-function seqmatrix(::Type{T}, vseq::AbstractVector{<:SeqOrView{A}}, major::Symbol) where {T,A<:Alphabet}
+function seqmatrix(::Type{T}, vseq::AbstractVector{<:SeqOrView{A}}, major::Symbol) where {T, A <: Alphabet}
     nseqs = length(vseq)
     @assert nseqs > 0 throw(ArgumentError("Vector of BioSequence{$A} is empty."))
     nsites = length(vseq[1])
@@ -170,7 +169,7 @@ julia> majorityvote(seqs)
 MTCGAAARATCG
 ```
 """
-function majorityvote(seqs::AbstractVector{<:SeqOrView{A}}) where {A<:StandardNucleotideAlphabet}
+function majorityvote(seqs::AbstractVector{<:SeqOrView{A}}) where {A <: StandardNucleotideAlphabet}
     mat = seqmatrix(UInt8, seqs, :site)
     nsites = size(mat, 2)
     nseqs = size(mat, 1)
@@ -255,7 +254,7 @@ function equal_chunks(seq1::SeqOrView, seq2::SeqOrView)
         same = true
         for _ in 1:unroll
             ((i, j), state) = iter_inbounds(it, state)
-            same &= i == j 
+            same &= i == j
         end
         same || return false
         chunks -= unroll
@@ -284,7 +283,7 @@ function Base.:(==)(seq1::LongSequence{A}, seq2::LongSequence{A}) where {A <: Al
     unroll = 8
     while i + unroll - 2 < last_chunk_index
         same = true
-        @inbounds for j in 0:unroll-1
+        @inbounds for j in 0:(unroll - 1)
             same &= data1[i + j] == data2[i + j]
         end
         same || return false
@@ -305,38 +304,38 @@ end
 ## Search
 # We only dispatch on known alphabets, because new alphabets may implement == in surprising ways
 function _findnext(
-    cmp::Base.Fix2{<:Union{typeof(==), typeof(isequal)}},
-    seq::SeqOrView{<:KNOWN_ALPHABETS},
-    i::Int,
-)
+        cmp::Base.Fix2{<:Union{typeof(==), typeof(isequal)}},
+        seq::SeqOrView{<:KNOWN_ALPHABETS},
+        i::Int,
+    )
     enc = tryencode(Alphabet(seq), cmp.x)
     enc === nothing && return nothing
     u_enc = enc * encoding_expansion(BitsPerSymbol(seq))
     f = x -> set_zero_encoding(BitsPerSymbol(seq), x ⊻ u_enc)
-    _findnext_nonzero(f, seq, i)
+    return _findnext_nonzero(f, seq, i)
 end
 
 function _findnext(
-    cmp::Union{<:Base.Fix2{typeof(!=)}, ComposedFunction{typeof(!), <:Base.Fix2{typeof(isequal)}}},
-    seq::SeqOrView{<:KNOWN_ALPHABETS},
-    i::Int,
-)
+        cmp::Union{<:Base.Fix2{typeof(!=)}, ComposedFunction{typeof(!), <:Base.Fix2{typeof(isequal)}}},
+        seq::SeqOrView{<:KNOWN_ALPHABETS},
+        i::Int,
+    )
     x = cmp isa Base.Fix2 ? cmp.x : cmp.inner.x
     enc = tryencode(Alphabet(seq), x)
     enc === nothing && return i
     u_enc = enc * encoding_expansion(BitsPerSymbol(seq))
     f = x -> x ⊻ u_enc
-    _findnext_nonzero(f, seq, i)
+    return _findnext_nonzero(f, seq, i)
 end
 
 @inline function _findnext_nonzero(
-    f,
-    seq::SeqOrView{<:KNOWN_ALPHABETS},
-    i::Int,
-)
+        f,
+        seq::SeqOrView{<:KNOWN_ALPHABETS},
+        i::Int,
+    )
     vw = @inbounds view(seq, i:lastindex(seq))
     res = _findfirst_nonzero(f, vw)
-    res === nothing ? nothing : res + i - 1
+    return res === nothing ? nothing : res + i - 1
 end
 
 
@@ -346,7 +345,7 @@ function _findfirst_nonzero(f::Function, seq::SeqOrView{<:KNOWN_ALPHABETS})
     data = seq.data
     ((head, head_bits), (body_i, body_stop), (tail, tail_bits)) = parts(seq)
     bps = bits_per_symbol(Alphabet(seq))
-    
+
     # Use f to zero out all coding bits in head, and then mask to make sure all
     # noncoding bits are zero. Then, the chunk will be all zero if the element
     # we are not looking for is here.
@@ -361,7 +360,7 @@ function _findfirst_nonzero(f::Function, seq::SeqOrView{<:KNOWN_ALPHABETS})
     unroll = 8
     while body_i + unroll - 2 < body_stop
         u = zero(UInt64)
-        for j in 0:unroll - 1
+        for j in 0:(unroll - 1)
             u |= f(@inbounds(data[body_i + j]))
         end
         iszero(u) || break
@@ -379,46 +378,46 @@ function _findfirst_nonzero(f::Function, seq::SeqOrView{<:KNOWN_ALPHABETS})
         body_i += 1
         i += symbols_per_data_element(seq)
     end
-    
+
     # This is similar to the head
     mask = (UInt(1) << (tail_bits & 63)) - 1
     tz = trailing_zeros(f(tail) & mask)
     tz < 64 && return div(tz % UInt, bps) % Int + i
-    nothing
+    return nothing
 end
 
 function _findprev(
-    cmp::Base.Fix2{<:Union{typeof(==), typeof(isequal)}},
-    seq::SeqOrView{<:KNOWN_ALPHABETS},
-    i::Int,
-)
+        cmp::Base.Fix2{<:Union{typeof(==), typeof(isequal)}},
+        seq::SeqOrView{<:KNOWN_ALPHABETS},
+        i::Int,
+    )
     enc = tryencode(Alphabet(seq), cmp.x)
     enc === nothing && return nothing
     u_enc = enc * encoding_expansion(BitsPerSymbol(seq))
     f = x -> set_zero_encoding(BitsPerSymbol(seq), x ⊻ u_enc)
-    _findprev_nonzero(f, seq, i)
+    return _findprev_nonzero(f, seq, i)
 end
 
 function _findprev(
-    cmp::Union{<:Base.Fix2{typeof(!=)}, ComposedFunction{typeof(!), <:Base.Fix2{typeof(isequal)}}},
-    seq::SeqOrView{<:KNOWN_ALPHABETS},
-    i::Int,
-)
+        cmp::Union{<:Base.Fix2{typeof(!=)}, ComposedFunction{typeof(!), <:Base.Fix2{typeof(isequal)}}},
+        seq::SeqOrView{<:KNOWN_ALPHABETS},
+        i::Int,
+    )
     x = cmp isa Base.Fix2 ? cmp.x : cmp.inner.x
     enc = tryencode(Alphabet(seq), x)
     enc === nothing && return i
     u_enc = enc * encoding_expansion(BitsPerSymbol(seq))
     f = x -> x ⊻ u_enc
-    _findprev_nonzero(f, seq, i)
+    return _findprev_nonzero(f, seq, i)
 end
 
 function _findprev_nonzero(
-    f,
-    seq::SeqOrView{<:KNOWN_ALPHABETS},
-    i::Int,
-)
+        f,
+        seq::SeqOrView{<:KNOWN_ALPHABETS},
+        i::Int,
+    )
     vw = @inbounds view(seq, 1:i)
-    _findlast_nonzero(f, vw)
+    return _findlast_nonzero(f, vw)
 end
 
 # See comments in the findfirst version of this function
@@ -443,7 +442,7 @@ function _findlast_nonzero(f::Function, seq::SeqOrView{<:KNOWN_ALPHABETS})
     (body_i, body_stop) = (body_i % Int, body_stop % Int)
     while body_i - unroll + 2 > body_stop
         u = zero(UInt64)
-        for j in 0:unroll - 1
+        for j in 0:(unroll - 1)
             u |= f(@inbounds(data[body_i - j]))
         end
         iszero(u) || break
@@ -453,9 +452,9 @@ function _findlast_nonzero(f::Function, seq::SeqOrView{<:KNOWN_ALPHABETS})
     while body_i ≥ body_stop
         u = f(@inbounds(data[body_i]))
         if !iszero(u)
-           lz = leading_zeros(u)
-           leading_symbols = (div(lz % UInt, bps) % Int)
-           return i - leading_symbols
+            lz = leading_zeros(u)
+            leading_symbols = (div(lz % UInt, bps) % Int)
+            return i - leading_symbols
         end
         body_i -= 1
         i -= symbols_per_data_element(seq)
@@ -466,7 +465,7 @@ function _findlast_nonzero(f::Function, seq::SeqOrView{<:KNOWN_ALPHABETS})
         zero_symbols = div((lz - (64 - head_bits)) % UInt, bps) % Int
         return i - zero_symbols
     end
-    nothing
+    return nothing
 end
 
 encoding_expansion(::BitsPerSymbol{8}) = 0x0101010101010101
@@ -481,18 +480,18 @@ function set_zero_encoding(B::BitsPerSymbol{8}, enc::UInt64)
     enc &= enc >> 4
     enc &= enc >> 2
     enc &= enc >> 1
-    enc & encoding_expansion(B)
+    return enc & encoding_expansion(B)
 end
 
 function set_zero_encoding(B::BitsPerSymbol{4}, enc::UInt64)
     enc = ~enc
     enc &= enc >> 2
     enc &= enc >> 1
-    enc & encoding_expansion(B)
+    return enc & encoding_expansion(B)
 end
 
 function set_zero_encoding(B::BitsPerSymbol{2}, enc::UInt64)
     enc = ~enc
     enc &= enc >> 1
-    enc & encoding_expansion(B)
+    return enc & encoding_expansion(B)
 end

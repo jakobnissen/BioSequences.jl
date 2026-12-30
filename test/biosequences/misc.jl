@@ -81,7 +81,7 @@ end
     @test_throws ArgumentError isequal(rna"", SimpleSeq(""))
     seq = SimpleSeq("ACGU")
     seed = UInt(42)
-    @test hash(seq, seed) == foldl((h, x) -> hash(x, h), seq; init=seed)
+    @test hash(seq, seed) == foldl((h, x) -> hash(x, h), seq; init = seed)
 end
 
 @testset "Repetitive" begin
@@ -212,5 +212,5 @@ end
     @test reversebits(0x0102030405060708, bps16) === 0x0708050603040102
     @test reversebits(0x01020304, bps32) === 0x01020304
     @test reversebits(0x0102030405060708, bps32) === 0x0506070801020304
-    @test reversebits(0x0102030405060708, bps64) === 0x0102030405060708 
+    @test reversebits(0x0102030405060708, bps64) === 0x0102030405060708
 end

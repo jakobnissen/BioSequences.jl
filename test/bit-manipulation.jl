@@ -1,9 +1,9 @@
 @testset "Bit manipulation" begin
     function test_bit_reverse(u, bps)
         rv = BioSequences.reversebits(u, BioSequences.BitsPerSymbol{bps}())
-        ustr = string(u; base=2, pad=8 * sizeof(u))
+        ustr = string(u; base = 2, pad = 8 * sizeof(u))
         rvs = join(reverse!(collect(Iterators.partition(ustr, bps))))
-        @test rv == parse(typeof(u), rvs; base=2)
+        @test rv == parse(typeof(u), rvs; base = 2)
     end
 
     # Test UInt128 with various BitsPerSymbol values (powers of two: 1, 2, 4, 8, 16, 32, 64)

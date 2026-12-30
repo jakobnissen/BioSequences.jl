@@ -243,14 +243,13 @@ include("search/re.jl")
 include("search/pwm.jl")
 
 
-
-struct Search{Q,I}
+struct Search{Q, I}
     query::Q
     itr::I
     overlap::Bool
 
-    global function new_search(query::Q, itr::I, overlap::Bool) where {Q,I}
-        return new{Q,I}(query, itr, overlap)
+    global function new_search(query::Q, itr::I, overlap::Bool) where {Q, I}
+        return new{Q, I}(query, itr, overlap)
     end
 end
 
@@ -258,7 +257,7 @@ const DEFAULT_OVERLAP = true
 
 search(query, itr; overlap = DEFAULT_OVERLAP) = new_search(query, itr, overlap)
 
-function Base.iterate(itr::Search, state=firstindex(itr.itr))
+function Base.iterate(itr::Search, state = firstindex(itr.itr))
     val = findnext(itr.query, itr.itr, state)
     val === nothing && return nothing
     state = itr.overlap ? first(val) + 1 : max(first(val), last(val)) + 1
@@ -267,7 +266,7 @@ end
 
 const HasRangeEltype = Union{<:ExactSearchQuery, <:ApproximateSearchQuery, <:Regex}
 
-Base.eltype(::Type{<:Search{Q}}) where {Q<:HasRangeEltype} = UnitRange{Int}
+Base.eltype(::Type{<:Search{Q}}) where {Q <: HasRangeEltype} = UnitRange{Int}
 Base.eltype(::Type{<:Search}) = Int
 Base.IteratorSize(::Type{<:Search}) = Base.SizeUnknown()
 
@@ -320,7 +319,7 @@ function Base.findall(pat, seq::BioSequence; overlap::Bool = DEFAULT_OVERLAP)
 end
 
 # Fix ambiguity with Base's findall
-Base.findall(f::Function, seq::BioSequence) = collect(search(f, seq; overlap=DEFAULT_OVERLAP))
+Base.findall(f::Function, seq::BioSequence) = collect(search(f, seq; overlap = DEFAULT_OVERLAP))
 
 function Base.findall(pat, seq::BioSequence, rng::UnitRange{Int}; overlap::Bool = DEFAULT_OVERLAP)
     v = view(seq, rng)

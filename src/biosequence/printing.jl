@@ -19,20 +19,20 @@ SimpleBuffer(io::IO, len) = SimpleBuffer{false, typeof(io)}(io, Vector{UInt8}(un
 function Base.write(sb::SimpleBuffer{true}, byte::UInt8)
     sb.len ≥ 1024 && flush(sb)
     sb.len += 1
-    @inbounds sb.arr[sb.len] = byte
+    return @inbounds sb.arr[sb.len] = byte
 end
 
 function Base.write(sb::SimpleBuffer{false}, byte::UInt8)
     len = sb.len + 1
     sb.len = len
-    @inbounds sb.arr[len] = byte
+    return @inbounds sb.arr[len] = byte
 end
 
 # Flush entire buffer to its io
 @noinline function Base.flush(sb::SimpleBuffer{true})
     arr = sb.arr
     GC.@preserve arr unsafe_write(sb.io, pointer(arr), UInt(1024))
-    sb.len = 0
+    return sb.len = 0
 end
 
 # Flush all unflushed bytes to its io. Does not close source or make buffer unwritable
@@ -40,15 +40,15 @@ function Base.close(sb::SimpleBuffer)
     iszero(sb.len) && return 0
     arr = sb.arr
     GC.@preserve arr unsafe_write(sb.io, pointer(arr), sb.len)
-    sb.len = 0
+    return sb.len = 0
 end
 
 function padded_length(len::Integer, width::Integer)
     den = ifelse(width < 1, typemax(Int), width)
-    return len + div(len-1, den)
+    return len + div(len - 1, den)
 end
 
-function Base.print(io::IO, seq::BioSequence{A}; width::Integer = 0) where {A<:Alphabet}
+function Base.print(io::IO, seq::BioSequence{A}; width::Integer = 0) where {A <: Alphabet}
     return _print(io, seq, width, codetype(A()))
 end
 
@@ -101,23 +101,23 @@ Base.show(io::IO, seq::BioSequence) = showcompact(io, seq)
 
 function Base.show(io::IO, ::MIME"text/plain", seq::BioSequence)
     println(io, summary(seq), ':')
-    showcompact(io, seq)
+    return showcompact(io, seq)
 end
 
 function showcompact(io::IO, seq::BioSequence)
     # don't show more than this many characters
     # to avoid filling the screen with junk
-    if isempty(seq)
+    return if isempty(seq)
         print(io, "< EMPTY SEQUENCE >")
     else
         width = displaysize()[2]
         if length(seq) > width
             half = div(width, 2)
-            for i in 1:half-1
+            for i in 1:(half - 1)
                 print(io, seq[i])
             end
             print(io, '…')
-            for i in lastindex(seq)-half+2:lastindex(seq)
+            for i in (lastindex(seq) - half + 2):lastindex(seq)
                 print(io, seq[i])
             end
         else

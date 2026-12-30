@@ -1,4 +1,3 @@
-
 @testset "Getindex" begin
     @testset "Scalar getindex" begin
         seq = SimpleSeq([RNA_C, RNA_G, RNA_C, RNA_A])
@@ -7,7 +6,7 @@
 
         @test first(seq) == RNA_C
         @test last(seq) == RNA_A
-        
+
         @test seq[2] == RNA_G
         @test seq[3] == RNA_C
     end
@@ -152,7 +151,7 @@ end
         seq2 = copy(seq)
         seq2[5:4] = ""
         @test seq2 == seq
-        
+
         seq[4:6] = "CAU"
         @test seq == SimpleSeq(map(RNA, collect("AUGCAUUAUUCGGAAA")))
     end
@@ -163,10 +162,10 @@ end
         @test_throws BoundsError seq[[0, 1, 2]] = "UUU"
         @test_throws BoundsError seq[[6, 1, 18]] = "UUU"
 
-        @test_throws DimensionMismatch seq[[4,5,6]] = "UU"
-        @test_throws DimensionMismatch seq[[4,5,6]] = "ACGU"
+        @test_throws DimensionMismatch seq[[4, 5, 6]] = "UU"
+        @test_throws DimensionMismatch seq[[4, 5, 6]] = "ACGU"
 
-        seq[[2,6,8]] = "ACU"
+        seq[[2, 6, 8]] = "ACU"
         @test seq == SimpleSeq(map(RNA, collect("AAGCUCCUUAUGUUCUU")))
 
         seq[1:2:17] = "ACG"^3

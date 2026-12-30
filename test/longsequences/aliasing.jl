@@ -5,7 +5,7 @@
     overlaps = BioSequences.overlaps
     for s in (LongDNA{2}("ACGTT"^14), LongDNA{4}("ACGTT"^8), LongAA("QMPFD"^4))
         n = length(s)
-        for a in 1:3:n, b in a-1:5:n, c in 1:4:n, d in c-1:7:n
+        for a in 1:3:n, b in (a - 1):5:n, c in 1:4:n, d in (c - 1):7:n
             @test overlaps(view(s, a:b), view(s, c:d)) == !isdisjoint(a:b, c:d)
         end
         @test overlaps(s, s)
@@ -37,14 +37,14 @@ end
         original = S(pattern^20)
         width = BioSequences.symbols_per_data_element(original)
         for i in (1, 2, 5, width, width + 1, 40), j in (1, 3, 5, width, width + 3, 41),
-            n in (0, 1, 7, 33, 64, 97)
+                n in (0, 1, 7, 33, 64, 97)
             expected = collect(original)
-            expected[j:j+n-1] = expected[i:i+n-1]
+            expected[j:(j + n - 1)] = expected[i:(i + n - 1)]
             s = copy(original)
             @test copyto!(s, j, s, i, n) === s
             @test collect(s) == expected
             s = copy(original)
-            copyto!(view(s, j:j+n-1), view(s, i:i+n-1))
+            copyto!(view(s, j:(j + n - 1)), view(s, i:(i + n - 1)))
             @test collect(s) == expected
             r = ResizableSeq(original)
             copyto!(r, j, r, i, n)
@@ -62,7 +62,7 @@ end
 
 @testset "Overlapping setindex!" begin
     for T in (LongDNA{2}, LongDNA{4}, SimpleSeq), locs in
-        (2:4, 1:3, [2, 3, 4], 3:-1:1, 3:5:13, [i in 2:4 for i in 1:60])
+            (2:4, 1:3, [2, 3, 4], 3:-1:1, 3:5:13, [i in 2:4 for i in 1:60])
         s = T(LongDNA{2}("ACGTTGCAACGG"^5))
         expected = collect(s)
         expected[locs] = expected[1:3]
@@ -111,16 +111,18 @@ end
             for i in (1, 4, 18, n, n + 1)
                 r = sequence()
                 spliceinto!(r, i, view(r, rng))
-                @test collect(r) == [ref[1:i-1]; ref[rng]; ref[i:n]]
+                @test collect(r) == [ref[1:(i - 1)]; ref[rng]; ref[i:n]]
             end
             for span in (1:1, 4:8, 2:30, 18:25, 40:n, 1:n)
                 r = sequence()
                 spliceinto!(r, span, view(r, rng))
-                @test collect(r) == [ref[1:first(span)-1]; ref[rng]; ref[last(span)+1:n]]
+                @test collect(r) == [ref[1:(first(span) - 1)]; ref[rng]; ref[(last(span) + 1):n]]
             end
         end
-        for (op, len) in ((r -> append!(r, r), 2n), (r -> prepend!(r, r), 2n),
-                          (r -> spliceinto!(r, 1, r), 2n), (r -> spliceinto!(r, 1:n, r), n))
+        for (op, len) in (
+                (r -> append!(r, r), 2n), (r -> prepend!(r, r), 2n),
+                (r -> spliceinto!(r, 1, r), 2n), (r -> spliceinto!(r, 1:n, r), n),
+            )
             @test collect(op(sequence())) == repeat(ref, div(len, n))
         end
         # Views may refer to symbols past the current end
@@ -135,12 +137,12 @@ end
 
     # Sequences with a generic implementation
     for (op, expected) in (
-        (x -> append!(x, x), "ACGUACGU"),
-        (x -> spliceinto!(x, 2, x), "AACGUCGU"),
-        (x -> spliceinto!(x, 2:3, x), "AACGUU"),
-        (x -> spliceinto!(x, 1:4, x), "ACGU"),
-        (x -> join!(x, (x, RNA_A, x)), "ACGUAACGU"),
-    )
+            (x -> append!(x, x), "ACGUACGU"),
+            (x -> spliceinto!(x, 2, x), "AACGUCGU"),
+            (x -> spliceinto!(x, 2:3, x), "AACGUU"),
+            (x -> spliceinto!(x, 1:4, x), "ACGU"),
+            (x -> join!(x, (x, RNA_A, x)), "ACGUAACGU"),
+        )
         x = SimpleSeq("ACGU")
         @test op(x) === x
         @test String(x) == expected
@@ -149,7 +151,7 @@ end
 
 @testset "Queries do not copy their pattern" begin
     for pattern in (dna"ACG", view(dna"TACG", 2:4), ResizableSeq(dna"ACG")),
-        T in (ExactSearchQuery, ApproximateSearchQuery)
+            T in (ExactSearchQuery, ApproximateSearchQuery)
         @test T(pattern).seq === pattern
     end
 end

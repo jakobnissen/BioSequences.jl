@@ -46,7 +46,7 @@ end
         test_string_parse(AminoAcidAlphabet, random_aa(len))
         test_string_parse(AminoAcidAlphabet, lowercase(random_aa(len)))
 
-        probs = [0.25, 0.25, 0.25, 0.25, 0.00]
+        probs = [0.25, 0.25, 0.25, 0.25, 0.0]
         test_string_construction(DNAAlphabet{2}, random_dna(len, probs))
         test_string_construction(DNAAlphabet{2}, lowercase(random_dna(len, probs)))
         test_string_construction(RNAAlphabet{2}, random_rna(len, probs))
@@ -93,7 +93,7 @@ end
         test_vector_construction(RNAAlphabet{4}, random_rna(len))
         test_vector_construction(AminoAcidAlphabet, random_aa(len))
 
-        probs = [0.25, 0.25, 0.25, 0.25, 0.00]
+        probs = [0.25, 0.25, 0.25, 0.25, 0.0]
         test_vector_construction(DNAAlphabet{2}, random_dna(len, probs))
         test_vector_construction(RNAAlphabet{2}, random_rna(len, probs))
     end
@@ -104,7 +104,7 @@ end
     # Even though this is NOT exported or part of the API in a normal sense
     function test_copyto!(dst::LongSequence, doff, src, soff, N)
         BioSequences.copyto!(dst, doff, src, soff, N)
-        @test String(dst[doff:doff+N-1]) == String(src[soff:soff+N-1])
+        @test String(dst[doff:(doff + N - 1)]) == String(src[soff:(soff + N - 1)])
     end
 
     probs = [0.25, 0.25, 0.25, 0.25]
@@ -120,11 +120,11 @@ end
 
     for len in [10, 32, 100]
         for f in [identity, Vector{Char}]
-            test_copyto!(LongSequence{DNAAlphabet{2}}(undef, len+7), 5, f(random_dna(len+11, probs)), 3, len)
-            test_copyto!(LongSequence{RNAAlphabet{2}}(undef, len+7), 5, f(random_rna(len+11, probs)), 3, len)
-            test_copyto!(LongSequence{DNAAlphabet{4}}(undef, len+7), 5, f(random_dna(len+11)), 3, len)
-            test_copyto!(LongSequence{RNAAlphabet{4}}(undef, len+7), 5, f(random_rna(len+11)), 3, len)
-            test_copyto!(LongSequence{AminoAcidAlphabet}(undef, len+7), 5, f(random_aa(len+11)), 3, len)
+            test_copyto!(LongSequence{DNAAlphabet{2}}(undef, len + 7), 5, f(random_dna(len + 11, probs)), 3, len)
+            test_copyto!(LongSequence{RNAAlphabet{2}}(undef, len + 7), 5, f(random_rna(len + 11, probs)), 3, len)
+            test_copyto!(LongSequence{DNAAlphabet{4}}(undef, len + 7), 5, f(random_dna(len + 11)), 3, len)
+            test_copyto!(LongSequence{RNAAlphabet{4}}(undef, len + 7), 5, f(random_rna(len + 11)), 3, len)
+            test_copyto!(LongSequence{AminoAcidAlphabet}(undef, len + 7), 5, f(random_aa(len + 11)), 3, len)
         end
     end
 end

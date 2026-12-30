@@ -20,7 +20,7 @@ const codons = [
     "UUA", "UUC", "UUG", "UUU",
     # translatable ambiguities in the standard code
     "CUN", "CCN", "CGN", "ACN",
-    "GUN", "GCN", "GGN", "UCN"
+    "GUN", "GCN", "GGN", "UCN",
 ]
 
 function random_translatable_rna(n)
@@ -37,7 +37,7 @@ end
 
 function get_bio_fmt_specimens()
     path = joinpath(dirname(@__FILE__), "BioFmtSpecimens")
-    if !isdir(path)
+    return if !isdir(path)
         run(`git clone --depth 1 https://github.com/BioJulia/BioFmtSpecimens.git $(path)`)
     end
 end
@@ -63,7 +63,7 @@ function random_seq(n::Integer, nts, probs)
     return String(x)
 end
 
-function random_seq(::Type{A}, n::Integer) where {A<:Alphabet}
+function random_seq(::Type{A}, n::Integer) where {A <: Alphabet}
     # TODO: Resolve the use of symbols(A()).
     nts = symbols(A())
     probs = Vector{Float64}(undef, length(nts))
@@ -71,27 +71,31 @@ function random_seq(::Type{A}, n::Integer) where {A<:Alphabet}
     return LongSequence{A}(random_seq(n, nts, probs))
 end
 
-function random_dna(n, probs=[0.24, 0.24, 0.24, 0.24, 0.04])
+function random_dna(n, probs = [0.24, 0.24, 0.24, 0.24, 0.04])
     return random_seq(n, ['A', 'C', 'G', 'T', 'N'], probs)
 end
 
-function random_rna(n, probs=[0.24, 0.24, 0.24, 0.24, 0.04])
+function random_rna(n, probs = [0.24, 0.24, 0.24, 0.24, 0.04])
     return random_seq(n, ['A', 'C', 'G', 'U', 'N'], probs)
 end
 
 function random_aa(len)
-    return random_seq(len,
-        ['A', 'R', 'N', 'D', 'C', 'Q', 'E', 'G', 'H', 'I',
-         'L', 'K', 'M', 'F', 'P', 'S', 'T', 'W', 'Y', 'V', 'X' ],
-        push!(fill(0.049, 20), 0.02))
+    return random_seq(
+        len,
+        [
+            'A', 'R', 'N', 'D', 'C', 'Q', 'E', 'G', 'H', 'I',
+            'L', 'K', 'M', 'F', 'P', 'S', 'T', 'W', 'Y', 'V', 'X',
+        ],
+        push!(fill(0.049, 20), 0.02)
+    )
 end
 
-function intempdir(fn::Function, parent=tempdir())
+function intempdir(fn::Function, parent = tempdir())
     dirname = mktempdir(parent)
-    try
+    return try
         cd(fn, dirname)
     finally
-        rm(dirname, recursive=true)
+        rm(dirname, recursive = true)
     end
 end
 
@@ -104,13 +108,17 @@ function random_rna_kmer(len)
 end
 
 function random_dna_kmer_nucleotides(len)
-    return random_array(len, [DNA_A, DNA_C, DNA_G, DNA_T],
-                        [0.25, 0.25, 0.25, 0.25])
+    return random_array(
+        len, [DNA_A, DNA_C, DNA_G, DNA_T],
+        [0.25, 0.25, 0.25, 0.25]
+    )
 end
 
 function random_rna_kmer_nucleotides(len)
-    return random_array(len, [RNA_A, RNA_C, RNA_G, RNA_U],
-                        [0.25, 0.25, 0.25, 0.25])
+    return random_array(
+        len, [RNA_A, RNA_C, RNA_G, RNA_U],
+        [0.25, 0.25, 0.25, 0.25]
+    )
 end
 
 function dna_complement(seq::AbstractString)

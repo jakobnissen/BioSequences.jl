@@ -58,15 +58,15 @@ true
 
 ```
 """
-struct ExactSearchQuery{F<:Function,S<:BioSequence}
+struct ExactSearchQuery{F <: Function, S <: BioSequence}
     comparator::F       # comparator function
     seq::S              # query sequence
     bloom_mask::UInt64  # compatibility bits / bloom mask
     fshift::Int         # shift length for forward search
     bshift::Int         # shift length for backward search
 
-    global function new_exactsearchquery(comparator::F, pat::S, mask, fshift, bshift) where {F,S}
-        return new{F,S}(comparator, pat, mask, fshift, bshift)
+    global function new_exactsearchquery(comparator::F, pat::S, mask, fshift, bshift) where {F, S}
+        return new{F, S}(comparator, pat, mask, fshift, bshift)
     end
 end
 
@@ -109,8 +109,8 @@ function ExactSearchQuery(pat::BioSequence, comparator::Function = isequal)
 end
 
 
-@inline _check_ambiguous(q::ExactSearchQuery{typeof(isequal),<:BioSequence}) = false
-@inline _check_ambiguous(q::ExactSearchQuery{typeof(iscompatible),<:BioSequence}) = true
+@inline _check_ambiguous(q::ExactSearchQuery{typeof(isequal), <:BioSequence}) = false
+@inline _check_ambiguous(q::ExactSearchQuery{typeof(iscompatible), <:BioSequence}) = true
 
 @inline function _bloom_bits(::Type{typeof(isequal)}, x::BioSymbol)
     return (UInt64(1) << (encoded_data(x) & 63))
@@ -120,7 +120,7 @@ end
 end
 
 @inline function checkeltype(seq1::BioSequence, seq2::BioSequence)
-    if eltype(seq1) != eltype(seq2)
+    return if eltype(seq1) != eltype(seq2)
         throw(ArgumentError("the element type of two sequences must match"))
     end
 end
@@ -237,7 +237,7 @@ function Base.findnext(query::ExactSearchQuery, seq::BioSequence, start::Integer
     if i == 0
         return nothing
     else
-        return i:i+length(query.seq)-1
+        return i:(i + length(query.seq) - 1)
     end
 end
 
@@ -256,7 +256,7 @@ function Base.findprev(query::ExactSearchQuery, seq::BioSequence, start::Integer
     if i == 0
         return nothing
     else
-        return i:i+length(query.seq)-1
+        return i:(i + length(query.seq) - 1)
     end
 end
 

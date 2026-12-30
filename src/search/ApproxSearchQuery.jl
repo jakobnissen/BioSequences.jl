@@ -64,15 +64,15 @@ julia> findnext(query, 1, dna"AAGNGG", 1) # 1 mismatch permitted (A vs G) & matc
     manner, you are likely better off using some kind of local-alignment algorithm
     or one of the BLAST variants.
 """
-struct ApproximateSearchQuery{F<:Function,S<:BioSequence}
+struct ApproximateSearchQuery{F <: Function, S <: BioSequence}
     comparator::F           # comparator function
     seq::S                  # query sequence
     fPcom::Vector{UInt64}   # compatibility vector for forward search
     bPcom::Vector{UInt64}   # compatibility vector for backward search
     H::Vector{Int}          # distance vector for alignback function
 
-    global function new_approximatesearchquery(comparator::F, pat::S, fw, bw, H) where {F,S}
-        return new{F,S}(comparator, pat, fw, bw, H)
+    global function new_approximatesearchquery(comparator::F, pat::S, fw, bw, H) where {F, S}
+        return new{F, S}(comparator, pat, fw, bw, H)
     end
 end
 
@@ -89,7 +89,7 @@ Construct an [`ApproximateSearchQuery`](@ref) predicate for use with `Base` find
     The query aliases `pat`. Do not mutate `pat` while the query is in use, or
     searches may return wrong results. If it might be mutated, pass `copy(pat)` instead.
 """
-function ApproximateSearchQuery(pat::S, comparator::F = isequal) where {F<:Function,S<:BioSequence}
+function ApproximateSearchQuery(pat::S, comparator::F = isequal) where {F <: Function, S <: BioSequence}
     m = length(pat)
     if m > 64
         throw(ArgumentError("query pattern sequence must have length of 64 or less"))
@@ -163,13 +163,14 @@ end
 function _approxsearch(query::ApproximateSearchQuery, k::Integer, seq::BioSequence, start::Integer, stop::Integer, forward::Bool)
     checkeltype(query.seq, seq)
     if k ≥ length(query.seq)
-        return start:start-1
+        return start:(start - 1)
     end
 
     # search the approximate suffix
     matchstop, dist = search_approx_suffix(
         forward ? query.fPcom : query.bPcom,
-        query.seq, seq, k, start, stop, forward)
+        query.seq, seq, k, start, stop, forward
+    )
     if matchstop == 0 # No match
         #return 0:-1
         return nothing
@@ -236,7 +237,7 @@ function search_approx_suffix(Pcom::Vector{UInt64}, pat::BioSequence, seq::BioSe
 end
 
 # run dynamic programming to get the starting position of the alignment
-function alignback!(query::ApproximateSearchQuery{<:Function,<:BioSequence}, seq::BioSequence, dist::Int, start::Integer, matchstop::Integer, forward::Bool)
+function alignback!(query::ApproximateSearchQuery{<:Function, <:BioSequence}, seq::BioSequence, dist::Int, start::Integer, matchstop::Integer, forward::Bool)
     comparator = query.comparator
     H = query.H
     pat = query.seq
@@ -259,7 +260,8 @@ function alignback!(query::ApproximateSearchQuery{<:Function,<:BioSequence}, seq
             h = min(
                 H[i] + 1,
                 H[i + 1] + 1,
-                h_diag + ifelse(comparator(x, y), 0, 1))
+                h_diag + ifelse(comparator(x, y), 0, 1)
+            )
             h_diag = H[i + 1]
             H[i + 1] = h
         end

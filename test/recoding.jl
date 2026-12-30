@@ -44,8 +44,10 @@ Base.setindex!(x::ByteSeq, v, i::Integer) = x.codes[i] = BioSequences.encode(Alp
         @test @inferred(B.RecodingScheme(a, typeof(s))) === B.AsciiEncode()
         @test LongDNA{2}(s) == dna"ACGT"
     end
-    for A in (a, DNAAlphabet{4}(), RNAAlphabet{2}(), RNAAlphabet{4}(),
-              AminoAcidAlphabet(), ReducedAAAlphabet(), HighBitDNA())
+    for A in (
+            a, DNAAlphabet{4}(), RNAAlphabet{2}(), RNAAlphabet{4}(),
+            AminoAcidAlphabet(), ReducedAAAlphabet(), HighBitDNA(),
+        )
         codes = Dict(UInt8(Char(x)) => B.encode(A, x) for x in symbols(A))
         for byte in 0x00:0xff
             key = byte >= 0x80 || A isa Union{ReducedAAAlphabet, HighBitDNA} ? byte : UInt8(uppercase(Char(byte)))
@@ -93,12 +95,12 @@ end
     @test D((c for c in "ACGT")) == dna"ACGT"
     for i in (1, 33, 70)
         err = try
-            copyto!(D("T"^71), 2, "π" * "A"^(i-1) * "?" * "A"^(70-i), 3, 70)
+            copyto!(D("T"^71), 2, "π" * "A"^(i - 1) * "?" * "A"^(70 - i), 3, 70)
         catch e
             e
         end
         @test err isa EncodeError && err.index == i + 2 && err.val == UInt8('?')
-        @test_throws EncodeError copyto!(D("T"^71), 2, LongDNA{4}("A"^(i-1) * "-"), 1, i)
+        @test_throws EncodeError copyto!(D("T"^71), 2, LongDNA{4}("A"^(i - 1) * "-"), 1, i)
     end
     x = SimpleSeq("ACGU")
     @test copyto!(x, 2, x, 1, 3) === x
@@ -119,16 +121,24 @@ end
 end
 
 @testset "Encoding error positions" begin
-    caught(f) = try f() catch e; e end
+    caught(f) = try
+        f()
+    catch e
+        e
+    end
     D = LongDNA{2}
     # Cover the first partial word, full words and the last partial word.
     for i in (1, 5, 33, 64, 70)
-        s = "A"^(i-1) * "N" * "A"^(70-i) * "N"
-        for src in (s, SubString(s, 1), Test.GenericString(s), collect(s), LongDNA{4}(s),
-                    view(LongDNA{4}("A" * s), 2:72), ResizableSeq(LongDNA{4}(s)))
+        s = "A"^(i - 1) * "N" * "A"^(70 - i) * "N"
+        for src in (
+                s, SubString(s, 1), Test.GenericString(s), collect(s), LongDNA{4}(s),
+                view(LongDNA{4}("A" * s), 2:72), ResizableSeq(LongDNA{4}(s)),
+            )
             val = src isa Union{String, SubString{String}} ? UInt8('N') : first(src[i:i])
-            for f in (() -> D(src), () -> copy!(D("T"^71), src), () -> copyto!(D("T"^80), src),
-                      () -> copyto!(view(D("T"^80), 4:80), src), () -> append!(ResizableSeq(D("ACG")), src))
+            for f in (
+                    () -> D(src), () -> copy!(D("T"^71), src), () -> copyto!(D("T"^80), src),
+                    () -> copyto!(view(D("T"^80), 4:80), src), () -> append!(ResizableSeq(D("ACG")), src),
+                )
                 err = caught(f)
                 @test err isa EncodeError && err.index == i && err.val == val
             end
@@ -149,7 +159,11 @@ end
 @testset "Mutating with unsupported sources" begin
     ops = (append!, prepend!, (r, x) -> spliceinto!(r, 2, x), (r, x) -> spliceinto!(r, 2:3, x))
     for op in ops
-        err = try op(ResizableSeq(dna"ACGT"), "Aπ") catch e; e end
+        err = try
+            op(ResizableSeq(dna"ACGT"), "Aπ")
+        catch e
+            e
+        end
         @test err isa EncodeError && err.index == 2
         r = ResizableSeq(dna"ACGT")
         @test_throws ArgumentError op(r, b"ACG")
@@ -170,28 +184,30 @@ end
 end
 
 @testset "Packed region copies" begin
-    for (S,T) in ((LongDNA{2},LongRNA{4}), (LongRNA{4},LongDNA{2}),
-                  (LongDNA{4},LongRNA{4}), (LongRNA{2},LongDNA{2}), (LongAA,LongAA))
+    for (S, T) in (
+            (LongDNA{2}, LongRNA{4}), (LongRNA{4}, LongDNA{2}),
+            (LongDNA{4}, LongRNA{4}), (LongRNA{2}, LongDNA{2}), (LongAA, LongAA),
+        )
         pattern = S == LongAA ? "QMPFD" : eltype(S) == DNA ? "ACGTT" : "ACGUU"
         src = S(pattern^24)
         expected = [convert(eltype(T), x) for x in src]
         dst = T("C"^120)
         original = collect(dst)
         for i in 1:BioSequences.symbols_per_data_element(src),
-            j in 1:BioSequences.symbols_per_data_element(dst),
-            n in (0, 1, 7, 8, 9, 15, 16, 17, 31, 32, 33, 65)
+                j in 1:BioSequences.symbols_per_data_element(dst),
+                n in (0, 1, 7, 8, 9, 15, 16, 17, 31, 32, 33, 65)
             parent = copy(dst)
             ref = copy(original)
-            ref[j:j+n-1] = expected[i:i+n-1]
-            target = view(view(parent, :), j:j+n-1)
-            @test copyto!(target, view(src, i:i+n-1)) === target
+            ref[j:(j + n - 1)] = expected[i:(i + n - 1)]
+            target = view(view(parent, :), j:(j + n - 1))
+            @test copyto!(target, view(src, i:(i + n - 1))) === target
             @test collect(parent) == ref
         end
     end
-    for (i,j) in ((1,37), (37,1))
+    for (i, j) in ((1, 37), (37, 1))
         x = LongDNA{2}("ACGTT"^25)
         expected = collect(x)
-        expected[j:j+69] = expected[i:i+69]
+        expected[j:(j + 69)] = expected[i:(i + 69)]
         copyto!(x, j, x, i, 70)
         @test collect(x) == expected
     end
@@ -221,16 +237,16 @@ mutable struct SinglePass{T}
     advertised::Int
     calls::Int
 end
-SinglePass(values, n=length(values)) = SinglePass(values, n, 0)
+SinglePass(values, n = length(values)) = SinglePass(values, n, 0)
 Base.length(it::SinglePass) = it.advertised
 function Base.iterate(it::SinglePass)
     iszero(it.calls) || error("iterator restarted")
-    return iterate(it, (i=1,))
+    return iterate(it, (i = 1,))
 end
 function Base.iterate(it::SinglePass, state)
     it.calls += 1
     state.i > length(it.values) && return nothing
-    return it.values[state.i], (i=state.i+1,)
+    return it.values[state.i], (i = state.i + 1,)
 end
 
 struct NothingState end
@@ -240,7 +256,7 @@ Base.iterate(::NothingState, ::Nothing) = nothing
 
 @testset "Single-pass construction" begin
     for T in (LongDNA{2}, LongDNA{4}, LongAA, ResizableSeq{DNAAlphabet{4}}),
-        n in (0, 1, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65)
+            n in (0, 1, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65)
         txt = first("ACGT"^17, n)
         xs = collect(T(txt))
         it = SinglePass(xs)

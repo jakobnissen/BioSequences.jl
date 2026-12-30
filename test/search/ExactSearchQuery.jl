@@ -1,6 +1,6 @@
 @testset "ExactSearchQuery" begin
     seq = dna"ACGTACG"
-    
+
     @testset "isequal" begin
         @testset "forward" begin
             @test findfirst(ExactSearchQuery(dna""), seq) === 1:0
@@ -9,7 +9,7 @@
             #@test findfirst(ExactSearchQuery(dna"AC"), seq, 2, 5) === nothing
             @test findfirst(ExactSearchQuery(dna"TG"), seq) === nothing
             @test findfirst(ExactSearchQuery(dna"TN"), seq) === nothing
-            @test findfirst(ExactSearchQuery(dna"ACG"), seq)  === 1:3
+            @test findfirst(ExactSearchQuery(dna"ACG"), seq) === 1:3
             @test findnext(ExactSearchQuery(dna"ACG"), seq, 2) === 5:7
             @test findfirst(ExactSearchQuery(seq), seq) === 1:lastindex(seq)
 
@@ -67,9 +67,9 @@
             @test occursin(ExactSearchQuery(dna"AAA"), dna"GGGTACACGTGT") == false
         end
     end
-    
+
     @testset "iscompatible" begin
-        
+
         @testset "forward" begin
             @test findfirst(ExactSearchQuery(dna"", iscompatible), seq) === 1:0
             @test findfirst(ExactSearchQuery(dna"AC", iscompatible), seq) === 1:2
@@ -77,7 +77,7 @@
             #@test findfirst(ExactSearchQuery(dna"AC"), seq, 2, 5) === nothing
             @test findfirst(ExactSearchQuery(dna"TG", iscompatible), seq) === nothing
             @test findfirst(ExactSearchQuery(dna"TN", iscompatible), seq) === 4:5
-            @test findfirst(ExactSearchQuery(dna"ACG", iscompatible), seq)  === 1:3
+            @test findfirst(ExactSearchQuery(dna"ACG", iscompatible), seq) === 1:3
             @test findnext(ExactSearchQuery(dna"ACG", iscompatible), seq, 2) === 5:7
             @test findfirst(ExactSearchQuery(seq, iscompatible), seq) === 1:lastindex(seq)
 

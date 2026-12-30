@@ -62,7 +62,7 @@
     @test findlast(==(RNA_G), seq) == 9
 
     # View with head and chunk only
-    #                        1   5    10   15   20 
+    #                        1   5    10   15   20
     seq = view(dna"TAGTCKYDDBN--ACGKMYAGCTATAYYKKM-", 11:32)
     @test findnext(==(DNA_Gap), seq, 1) == 2
     @test findnext(==(DNA_C), seq, 2) == 5
@@ -157,19 +157,19 @@ end
 
     @testset "Various kernels" begin
         for (f, A) in Any[
-            (isambiguous, DNAAlphabet{4}()),
-            (isambiguous, AminoAcidAlphabet()),
-            (!isambiguous, DNAAlphabet{4}()),
-            (!isambiguous, AminoAcidAlphabet()),
-            (iscertain, DNAAlphabet{4}()),
-            (iscertain, AminoAcidAlphabet()),
-            (!iscertain, DNAAlphabet{4}()),
-            (!iscertain, AminoAcidAlphabet()),
-            (isgap, DNAAlphabet{4}()),
-            (isgap, AminoAcidAlphabet()),
-            (!isgap, DNAAlphabet{4}()),
-            (!isgap, AminoAcidAlphabet()),
-        ]
+                (isambiguous, DNAAlphabet{4}()),
+                (isambiguous, AminoAcidAlphabet()),
+                (!isambiguous, DNAAlphabet{4}()),
+                (!isambiguous, AminoAcidAlphabet()),
+                (iscertain, DNAAlphabet{4}()),
+                (iscertain, AminoAcidAlphabet()),
+                (!iscertain, DNAAlphabet{4}()),
+                (!iscertain, AminoAcidAlphabet()),
+                (isgap, DNAAlphabet{4}()),
+                (isgap, AminoAcidAlphabet()),
+                (!isgap, DNAAlphabet{4}()),
+                (!isgap, AminoAcidAlphabet()),
+            ]
             yes, no = Any[], Any[]
             for i in A
                 push!(f(i) ? yes : no, i)

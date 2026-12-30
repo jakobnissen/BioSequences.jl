@@ -1,4 +1,4 @@
-@inline normalize_resizable_seq(x::ResizableSeq{A}) where A =
+@inline normalize_resizable_seq(x::ResizableSeq{A}) where {A} =
     new_longsubseq(A, x.data, x.len_offset)
 
 # The half-open range of bits that x occupies in its Memory.
@@ -44,8 +44,8 @@ function try_copy_encoded!(::Copyable, dst::FixedSeq, src::FixedSeq)
         if iszero(shift)
             copyto!(dstdata, d, srcdata, s, words)
         else
-            @inbounds @simd for i in 0:words-1
-                dstdata[d+i] = (srcdata[s+i] >> shift) | (srcdata[s+i+1] << ((64 - shift) & 63))
+            @inbounds @simd for i in 0:(words - 1)
+                dstdata[d + i] = (srcdata[s + i] >> shift) | (srcdata[s + i + 1] << ((64 - shift) & 63))
             end
         end
         id += 64words
@@ -104,7 +104,7 @@ end
 # element that cannot be encoded, or nothing.
 @inline function encode_chunk(scheme, A, src, i, n)
     word = zero(UInt64)
-    for k in 0:n-1
+    for k in 0:(n - 1)
         code = tryrecode_at(scheme, A, src, i + k)
         isnothing(code) && return word, i + k
         word |= UInt64(code) << (k * bits_per_symbol(A))
@@ -116,8 +116,8 @@ end
 @inline function encode_chunk(::AsciiEncode, A, src, i, n)
     word = zero(UInt64)
     invalid = 0x00
-    @inbounds for k in 0:n-1
-        code, failed = ascii_code(A, src[i+k])
+    @inbounds for k in 0:(n - 1)
+        code, failed = ascii_code(A, src[i + k])
         invalid |= failed
         word |= UInt64(code) << (k * bits_per_symbol(A))
     end
@@ -134,12 +134,12 @@ end
 
 @inline function write_partial!(dst, j, word, shift, bits)
     mask = bitmask(bits) << shift
-    @inbounds dst.data[j] = (dst.data[j] & ~mask) | ((word << shift) & mask)
+    return @inbounds dst.data[j] = (dst.data[j] & ~mask) | ((word << shift) & mask)
 end
 
 function try_copy_encoded!(
-    scheme::RecodingScheme, dst::FixedSeq, src::Union{AbstractVector, BioSequence}
-)::Union{Nothing, Int}
+        scheme::RecodingScheme, dst::FixedSeq, src::Union{AbstractVector, BioSequence}
+    )::Union{Nothing, Int}
     b = bits_per_symbol(dst)
     n = length(dst)
     i = firstindex(src)
@@ -148,7 +148,7 @@ function try_copy_encoded!(
         head = min(n, div(64 - offset(dst), b))
         word, bad = encode_chunk(scheme, Alphabet(dst), src, i, head)
         isnothing(bad) || return bad
-        write_partial!(dst, j, word, offset(dst), head*b)
+        write_partial!(dst, j, word, offset(dst), head * b)
         i += head
         j += 1
         n -= head
@@ -170,7 +170,7 @@ function write_remainder!(scheme, dst, j, src, i, n)
     if tail > 0
         word, bad = encode_chunk(scheme, Alphabet(dst), src, i, tail)
         isnothing(bad) || return bad
-        write_partial!(dst, j, word, 0, tail*bits_per_symbol(dst))
+        write_partial!(dst, j, word, 0, tail * bits_per_symbol(dst))
     end
     return nothing
 end
@@ -192,7 +192,7 @@ function write_chunks!(::TwoToFour, dst, j, src)
     @inbounds for _ in 1:length(it)
         a, b, state = next_word_pair(A, it, state)
         dst.data[j] = a
-        dst.data[j+1] = b
+        dst.data[j + 1] = b
         j += 2
     end
     a, b = last_word_pair(A, it, state, word, bits)

@@ -14,14 +14,14 @@ function Base.findnext(f::Function, seq::BioSequence, start::Integer)
     start = Int(start)::Int
     start > lastindex(seq) && return nothing
     @boundscheck (start < 1 && throw(BoundsError(seq, start)))
-    @inline _findnext(f, seq, start)
+    return @inline _findnext(f, seq, start)
 end
 
 function Base.findprev(f::Function, seq::BioSequence, start::Integer)
     start = Int(start)::Int
     start < 1 && return nothing
     @boundscheck (start > lastindex(seq) && throw(BoundsError(seq, start)))
-    @inline _findprev(f, seq, start)
+    return @inline _findprev(f, seq, start)
 end
 
 function _findnext(f::Function, seq::BioSequence, start::Int)
@@ -79,9 +79,9 @@ _findnext(::typeof(isgap), seq::BioSequence, i::Int) = _findnext(==(gap(eltype(s
 _findprev(::typeof(isgap), seq::BioSequence, i::Int) = _findprev(==(gap(eltype(seq))), seq, i)
 
 function _findnext(::ComposedFunction{typeof(!), typeof(isgap)}, seq::BioSequence, i::Int)
-    _findnext(!=(gap(eltype(seq))), seq, i)
+    return _findnext(!=(gap(eltype(seq))), seq, i)
 end
 
 function _findprev(::ComposedFunction{typeof(!), typeof(isgap)}, seq::BioSequence, i::Int)
-    _findprev(!=(gap(eltype(seq))), seq, i)
+    return _findprev(!=(gap(eltype(seq))), seq, i)
 end

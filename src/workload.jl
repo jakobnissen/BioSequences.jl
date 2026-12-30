@@ -72,5 +72,5 @@ using PrecompileTools
     randdnaseq(5)
     randrnaseq(5)
     randaaseq(5)
-    randseq(DNAAlphabet{2}(), 10)    
+    randseq(DNAAlphabet{2}(), 10)
 end

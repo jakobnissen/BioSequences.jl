@@ -22,7 +22,7 @@
         end
         @test view(x, :) isa LongSubSeq
         @test x[1:0] isa T
-        @test isempty(view(x, length(x)+1:length(x)))
+        @test isempty(view(x, (length(x) + 1):length(x)))
         @test reverse_complement(x) isa T
         @test filter(!isgap, x) isa T
         @test x^2 isa T
