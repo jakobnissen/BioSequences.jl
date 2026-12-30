@@ -257,8 +257,8 @@ _n_gc(seq::BioSequence) = count_naive(isGC, seq)
 
 # Trivial overloads
 _n_certain(s::TwoBitSeq) = length(s)
-_n_ambiguous(s::TwoBitSeq) = 0
-_n_gaps(s::TwoBitSeq) = 0
+_n_ambiguous(::TwoBitSeq) = 0
+_n_gaps(::TwoBitSeq) = 0
 
 function matches(a::BioSequence, b::BioSequence)
     return min(length(a), length(b)) - mismatches(a, b)

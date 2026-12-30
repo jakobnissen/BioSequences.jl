@@ -50,12 +50,12 @@ _findprev(::typeof(isambiguous), ::TwoBitSeq, ::Int) = nothing
 _findnext(::typeof(isgap), ::TwoBitSeq, ::Int) = nothing
 _findprev(::typeof(isgap), ::TwoBitSeq, ::Int) = nothing
 
-_findnext(::typeof(iscertain), seq::TwoBitSeq, from::Int) = from
-_findprev(::typeof(iscertain), seq::TwoBitSeq, from::Int) = from
-_findnext(::typeof(!isambiguous), seq::TwoBitSeq, from::Int) = from
-_findprev(::typeof(!isambiguous), seq::TwoBitSeq, from::Int) = from
-_findnext(::typeof(!isgap), seq::TwoBitSeq, from::Int) = from
-_findprev(::typeof(!isgap), seq::TwoBitSeq, from::Int) = from
+_findnext(::typeof(iscertain), ::TwoBitSeq, from::Int) = from
+_findprev(::typeof(iscertain), ::TwoBitSeq, from::Int) = from
+_findnext(::typeof(!isambiguous), ::TwoBitSeq, from::Int) = from
+_findprev(::typeof(!isambiguous), ::TwoBitSeq, from::Int) = from
+_findnext(::typeof(!isgap), ::TwoBitSeq, from::Int) = from
+_findprev(::typeof(!isgap), ::TwoBitSeq, from::Int) = from
 
 # Finding specific symbols
 Base.findnext(x::DNA, seq::BioSequence{<:DNAAlphabet}, start::Integer) = findnext(isequal(x), seq, start)

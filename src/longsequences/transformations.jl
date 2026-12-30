@@ -99,11 +99,11 @@ end
 
 # Reject operations that would otherwise move symbols before trying to resize.
 Base.deleteat!(seq::FixedSeq, i::Integer) = deleteat!(seq, i:i)
-function Base.deleteat!(seq::FixedSeq, i::UnitRange{<:Integer})
+function Base.deleteat!(::FixedSeq, ::UnitRange{<:Integer})
     throw(ArgumentError("deleteat! requires a resizable sequence"))
 end
 
-function Base.filter!(f, seq::FixedSeq)
+function Base.filter!(_, ::FixedSeq)
     throw(ArgumentError("filter! requires a resizable sequence"))
 end
 

@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
   `nothing` for symbols not in the alphabet, instead of `BioSequences.encode`.
 * Custom ASCII alphabets now implement `BioSequences.tryencode_ascii` and
   return a `UInt` code or `nothing` for each byte.
+* Remove `BioSequences.has_interface`. The requirements for custom types are described
+  in the docstrings of `Alphabet` and `BioSequence`.
 * Custom `BioSequence` types must define `==` and `isless` to support comparison.
   Comparing incompatible alphabets now throws, even for empty sequences.
 * Translation API has been upgrades:

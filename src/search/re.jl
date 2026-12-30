@@ -138,10 +138,10 @@ module RE
             elseif c == '('
                 push!(parens, '(')
                 head = :capture
-                if peek(pat, s) == '?'
+                if peek(s) == '?'
                     _, state = s
                     s = iterate(pat, state)
-                    if peek(pat, s) == ':'
+                    if peek(s) == ':'
                         head = :nocapture
                         _, state = s
                         s = iterate(pat, state)
@@ -213,7 +213,7 @@ module RE
         end
     end
 
-    function peek(pat, s)
+    function peek(s)
         if s === nothing
             throw(ArgumentError("unexpected end of pattern"))
         end
@@ -221,7 +221,7 @@ module RE
     end
 
     function parseset(::Type{T}, pat, s) where {T}
-        if peek(pat, s) == '^'
+        if peek(s) == '^'
             head = :compset
             _, state = s
             s = iterate(pat, state)
@@ -434,7 +434,6 @@ module RE
                 @assert false "invalid AST"
             end
         end
-        i = 1
         for i in 1:lastindex(args)
             args[i] = desugar(T, args[i])
         end
@@ -687,7 +686,7 @@ module RE
         ]
     end
 
-    function checkeltype(re::Regex{T}, seq::BioSequences.BioSequence) where {T}
+    function checkeltype(::Regex{T}, seq::BioSequences.BioSequence) where {T}
         return if eltype(seq) != T
             throw(ArgumentError("element type of sequence doesn't match with regex"))
         end

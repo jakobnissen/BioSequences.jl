@@ -23,8 +23,7 @@ To create an example custom alphabet, we need to create a singleton type that
 implements a few methods in order to conform to the interface as described in the
 [`Alphabet`](@ref) documentation.
 
-Let's do that for a restricted amino acid alphabet. We can test that it conforms
-to the interface with the [`BioSequences.has_interface`](@ref) function.
+Let's do that for a restricted amino acid alphabet.
 
 ```jldoctest
 julia> struct ReducedAAAlphabet <: Alphabet end
@@ -60,9 +59,8 @@ julia> function BioSequences.decode(::ReducedAAAlphabet, x::UInt)
            @inbounds DEC_LUT[x + UInt(1)]
        end
 
-julia> BioSequences.has_interface(Alphabet, ReducedAAAlphabet())
-true
-
+julia> String(LongSequence{ReducedAAAlphabet}([AA_L, AA_C, AA_A]))
+"LCA"
 ```
 
 To opt into fast ASCII input and output, define `BioSequences.codetype(A)`
@@ -84,8 +82,7 @@ implements a few methods in order to conform to the interface as described in th
 [`BioSequence`](@ref) documentation.
 
 Let's do that for a custom sequence type that is optimised to represent a small
-sequence: a codon. We can test that it conforms to the interface with the
-[`BioSequences.has_interface`](@ref) function.
+sequence: a codon.
 
 ```jldoctest
 julia> struct Codon <: BioSequence{RNAAlphabet{2}}
@@ -112,8 +109,8 @@ julia> function BioSequences.extract_encoded_element(x::Codon, i::Int)
 
 julia> Base.copy(seq::Codon) = Codon(seq.x)
 
-julia> BioSequences.has_interface(BioSequence, Codon, [RNA_C, RNA_U, RNA_A], false)
-true
+julia> String(Codon([RNA_C, RNA_U, RNA_A]))
+"CUA"
 ```
 
 ## Equality, ordering and hashing
@@ -137,9 +134,3 @@ compare equal in sequences even though the individual symbols differ.
 Avoid mixing incomparable sequences in a `Dict` or `Set`. A lookup may throw
 when a hash collision triggers an equality check. Hash values can change
 between Julia or package versions, including patch releases of BioSequences.
-
-## Interface checking functions
-
-```@docs
-BioSequences.has_interface
-```

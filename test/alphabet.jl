@@ -100,13 +100,11 @@ BioSequences.encode(::EncodeOnlyAlphabet, ::DNA) = UInt(0)
 BioSequences.decode(::EncodeOnlyAlphabet, ::UInt) = DNA_A
 
 @testset "Missing tryencode" begin
-    @test !BioSequences.has_interface(Alphabet, EncodeOnlyAlphabet())
     @test_throws MethodError LongSequence{EncodeOnlyAlphabet}([DNA_A])
     @test tryencode(EncodeOnlyAlphabet(), RNA_A) === nothing
 end
 
 @testset "Custom Alphabet" begin
-    @test BioSequences.has_interface(Alphabet, ReducedAAAlphabet())
     @test length(symbols(ReducedAAAlphabet())) == 16
     @test all(i isa AminoAcid for i in symbols(ReducedAAAlphabet()))
     @test length(Set(symbols(ReducedAAAlphabet()))) == 16
@@ -226,12 +224,13 @@ end
     end
 end
 
-@testset "Interface" begin
-    @test BioSequences.has_interface(Alphabet, DNAAlphabet{2}())
-    @test BioSequences.has_interface(Alphabet, DNAAlphabet{4}())
-    @test BioSequences.has_interface(Alphabet, RNAAlphabet{2}())
-    @test BioSequences.has_interface(Alphabet, RNAAlphabet{4}())
-    @test BioSequences.has_interface(Alphabet, AminoAcidAlphabet())
+@testset "Encoding roundtrip" begin
+    for A in (
+            DNAAlphabet{2}(), DNAAlphabet{4}(), RNAAlphabet{2}(), RNAAlphabet{4}(),
+            AminoAcidAlphabet(), ReducedAAAlphabet(),
+        )
+        @test all(decode(A, encode(A, s)) === s for s in symbols(A))
+    end
 end
 
 @testset "Guess parsing and guess alphabet" begin

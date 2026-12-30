@@ -96,7 +96,7 @@ function hasambiguity(seq::BioSequence)
     return false
 end
 # 2 Bit specialization:
-@inline hasambiguity(seq::TwoBitSeq) = false
+@inline hasambiguity(::TwoBitSeq) = false
 
 """
     iscanonical(seq::NucleotideSeq)

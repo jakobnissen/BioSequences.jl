@@ -27,8 +27,6 @@ Base.collect(::BadCollectIterator) = BadCollectIterator()
 random_simple(len::Integer) = SimpleSeq(rand([RNA_A, RNA_C, RNA_G, RNA_U], len))
 
 @testset "Basics" begin
-    @test BioSequences.has_interface(BioSequence, SimpleSeq, [RNA_C], true)
-
     seq = SimpleSeq([RNA_C, RNA_G, RNA_U])
 
     @test seq isa BioSequence{RNAAlphabet{2}}

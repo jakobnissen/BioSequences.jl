@@ -205,12 +205,7 @@ using MemoryViews: RefVector
 using BioSymbols
 import Twiddle: enumerate_nibbles,
     count_0000_nibbles,
-    count_1111_nibbles,
     count_nonzero_nibbles,
-    count_00_bitpairs,
-    count_01_bitpairs,
-    count_10_bitpairs,
-    count_11_bitpairs,
     count_nonzero_bitpairs,
     repeatpattern
 using Random

@@ -130,7 +130,7 @@ end
     return tail, zero(UInt64)
 end
 
-@inline function last_word_pair(::TwoBitNucleotideAlphabet, it, state, word, bits)
+@inline function last_word_pair(::TwoBitNucleotideAlphabet, _, _, word, bits)
     # Mask after expansion because zero padding expands to A.
     a = two_to_four_bits(word % UInt32) & bitmask(2 * bits)
     b = bits > 32 ? two_to_four_bits(UInt32(word >> 32)) & bitmask(2 * bits - 64) : zero(UInt64)

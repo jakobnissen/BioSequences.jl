@@ -27,7 +27,8 @@ encoded data type:
 
 * `Base.length(::T)::Int`
 * `encoded_data_eltype(::Type{T})::Type{E}`
-* `extract_encoded_element(::T, ::Integer)::E`
+* `extract_encoded_element(::T, ::Integer)::E`. For valid symbols,
+  `extract_encoded_element(s, i) == encode(Alphabet(s), s[i])`.
 * `copy(::T)`
 * `T` must be able to be constructed from any iterable with `length` defined and
   with a known, compatible element type.
@@ -45,50 +46,6 @@ Base.String(seq::BioSequence) = _string(seq, codetype(Alphabet(seq)))
 
 _string(seq::BioSequence, ::AlphabetCode) = String([Char(x) for x in seq])
 _string(seq::BioSequence, ::AsciiAlphabet) = String([stringbyte(s) for s in seq])
-
-"""
-    has_interface(::Type{BioSequence}, ::T, syms::Vector, mutable::Bool, compat::Bool=true)
-
-Check if type `T` conforms to the `BioSequence` interface. A value of type `T` is
-constructed from the vector of elements `syms`, which must not be empty.
-If the `mutable` flag is set, also check the mutable interface.
-If the `compat` flag is set, check for compatibility with existing alphabets.
-"""
-function has_interface(
-        ::Type{BioSequence},
-        ::Type{T},
-        syms::Vector,
-        mutable::Bool,
-        compat::Bool = true
-    ) where {T <: BioSequence}
-    try
-        isempty(syms) && error("Vector syms must not be empty")
-        first(syms) isa eltype(T) || error("Vector is of wrong element type")
-        seq = T((i for i in syms))
-        length(seq) == length(syms) || return false
-        eachindex(seq) === Base.OneTo(length(seq)) || return false
-        E = encoded_data_eltype(T)
-        e = extract_encoded_element(seq, 1)
-        for i in eachindex(seq)
-            code = extract_encoded_element(seq, i)
-            code isa E || return false
-            code == encode(Alphabet(seq), syms[i]) || return false
-        end
-        (!compat || E == UInt) || return false
-        copy(seq) isa typeof(seq) || return false
-        if mutable
-            encoded_setindex!(seq, e, 1)
-            T(undef, 5) isa T || return false
-            if applicable(resize!, seq, 0)
-                isempty(resize!(seq, 0)) || return false
-            end
-        end
-    catch error
-        error isa MethodError && return false
-        rethrow(error)
-    end
-    return true
-end
 
 Base.eachindex(x::BioSequence) = Base.OneTo(length(x))
 Base.firstindex(::BioSequence) = 1
@@ -204,7 +161,7 @@ joinlen(seq::BioSequence) = length(seq)
 Base.join(::Type{T}, it) where {T <: BioSequence} = join(T, collect(it)::AbstractArray)
 
 owning_type(x::BioSequence) = typeof(x)
-Base.repeat(chunk::BioSequence, n::Integer) = join(owning_type(chunk), (chunk for i in 1:n))
+Base.repeat(chunk::BioSequence, n::Integer) = join(owning_type(chunk), (chunk for _ in 1:n))
 Base.:^(x::BioSequence, n::Integer) = repeat(x, n)
 
 # Concatenation and Base.repeat operators

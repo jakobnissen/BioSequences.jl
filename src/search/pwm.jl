@@ -71,10 +71,10 @@ end
 # Broadcasting
 struct PFMBroadcastStyle{S} <: Broadcast.BroadcastStyle end
 Base.BroadcastStyle(::Type{PFM{S, T}}) where {S, T} = PFMBroadcastStyle{S}()
-Base.BroadcastStyle(s1::PFMBroadcastStyle, s2::Base.BroadcastStyle) = s1
+Base.BroadcastStyle(s1::PFMBroadcastStyle, ::Base.BroadcastStyle) = s1
 # Resolve ambiguity with Base's fallback; preserve Base's semantics.
 Base.BroadcastStyle(::PFMBroadcastStyle, ::Broadcast.Unknown) = Broadcast.Unknown()
-function Base.similar(bc::Broadcast.Broadcasted{PFMBroadcastStyle{S}}, elt::Type{T}) where {S, T}
+function Base.similar(bc::Broadcast.Broadcasted{PFMBroadcastStyle{S}}, ::Type{T}) where {S, T}
     return PFM{S}(similar(Array{T}, axes(bc)))
 end
 

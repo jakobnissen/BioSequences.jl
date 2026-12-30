@@ -26,7 +26,8 @@ and T for a DNA alphabet that requires only 2 bits to represent each symbol.
 ### Required methods
 Every subtype `A` of `Alphabet` must implement:
 * `Base.eltype(::Type{A})::Type{S}` for some eltype `S`, which must be a `BioSymbol`.
-* `symbols(::A)::Tuple{Vararg{S}}`. This gives tuples of all symbols in the set of `A`.
+* `symbols(::A)::Tuple{Vararg{S}}`. This gives tuples of all symbols in the set of `A`,
+  which must not be empty.
 * `tryencode(::A, ::S)::Union{Nothing, E}` encodes a symbol to an internal data
   eltype `E`, or returns `nothing` if the symbol is not in the alphabet.
 * `decode(::A, ::E)::S` decodes an internal data eltype `E` to a symbol `S`.
@@ -43,30 +44,6 @@ the encoded representation `E` must be of type `UInt`, and you must also impleme
 * `AsciiAlphabet` for increased printing/writing efficiency
 """
 abstract type Alphabet end
-
-"""
-    function has_interface(::Type{Alphabet}, A::Alphabet)
-
-Returns whether `A` conforms to the `Alphabet` interface.
-"""
-function has_interface(::Type{Alphabet}, A::Alphabet)
-    try
-        eltype(typeof(A)) <: BioSymbol || return false
-        syms = symbols(A)
-        (syms isa Tuple{Vararg{eltype(typeof(A))}} && length(syms) > 0) || return false
-        codes = map(i -> tryencode(A, i), syms)
-        codes isa (NTuple{N, T} where {N, T <: Union{UInt8, UInt16, UInt32, UInt64}}) || return false
-        recodes = map(i -> decode(A, i), codes)
-        syms == recodes || return false
-        bps = BitsPerSymbol(A)
-        bps isa BitsPerSymbol || return false
-        in(BioSequences.bits_per_symbol(A), (0, 1, 2, 4, 8, 16, 32, 64)) || return false
-    catch error
-        error isa MethodError && return false
-        rethrow(error)
-    end
-    return true
-end
 
 """
 The number of bits required to represent a packed symbol encoding in a vector of bits.

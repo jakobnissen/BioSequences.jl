@@ -1,10 +1,4 @@
 @testset "Basics" begin
-    @test BioSequences.has_interface(BioSequence, LongDNA{2}, [DNA_G], true)
-    @test BioSequences.has_interface(BioSequence, LongDNA{4}, [DNA_G], true)
-    @test BioSequences.has_interface(BioSequence, LongRNA{2}, [RNA_G], true)
-    @test BioSequences.has_interface(BioSequence, LongRNA{4}, [RNA_G], true)
-    @test BioSequences.has_interface(BioSequence, LongAA, [AA_G], true)
-
     seq = LongSequence{DNAAlphabet{2}}()
     @test isempty(seq)
 

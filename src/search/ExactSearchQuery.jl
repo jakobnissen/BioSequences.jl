@@ -109,8 +109,8 @@ function ExactSearchQuery(pat::BioSequence, comparator::Function = isequal)
 end
 
 
-@inline _check_ambiguous(q::ExactSearchQuery{typeof(isequal), <:BioSequence}) = false
-@inline _check_ambiguous(q::ExactSearchQuery{typeof(iscompatible), <:BioSequence}) = true
+@inline _check_ambiguous(::ExactSearchQuery{typeof(isequal), <:BioSequence}) = false
+@inline _check_ambiguous(::ExactSearchQuery{typeof(iscompatible), <:BioSequence}) = true
 
 @inline function _bloom_bits(::Type{typeof(isequal)}, x::BioSymbol)
     return (UInt64(1) << (encoded_data(x) & 63))

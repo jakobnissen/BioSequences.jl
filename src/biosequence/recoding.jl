@@ -65,11 +65,11 @@ end
 # src[i], or nothing if it cannot be encoded. Any kernel can fall back to this,
 # and the kernels that process whole words must agree with it.
 @inline tryrecode_at(::GenericRecoding, A, src, i) = tryrecode_symbol(A, @inbounds src[i])
-@inline tryrecode_at(::Copyable, A, src, i) = extract_encoded_element(src, i)
-@inline tryrecode_at(::TwoToFour, A, src, i) = one(UInt) << extract_encoded_element(src, i)
+@inline tryrecode_at(::Copyable, _, src, i) = extract_encoded_element(src, i)
+@inline tryrecode_at(::TwoToFour, _, src, i) = one(UInt) << extract_encoded_element(src, i)
 @inline tryrecode_at(::AsciiEncode, A, src, i) = tryencode_ascii(A, @inbounds src[i])
 
-@inline function tryrecode_at(::FourToTwo, A, src, i)
+@inline function tryrecode_at(::FourToTwo, _, src, i)
     code = extract_encoded_element(src, i)
     return isone(count_ones(code)) ? UInt(trailing_zeros(code)) : nothing
 end

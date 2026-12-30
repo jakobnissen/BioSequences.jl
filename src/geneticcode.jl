@@ -70,8 +70,10 @@ struct GeneticCode <: AbstractDict{NTuple{3, RNA}, AminoAcid}
             tbl[i + 1] = aa
         end
         if seen != typemax(UInt64)
-            missing = (join(decode_codon(i)) for i in 0:63 if iszero((seen >> i) & 1))
-            throw(ArgumentError("Missing codons: $(join(missing, ", "))"))
+            # The generator would box `seen`, since it is reassigned in the loop.
+            present = seen
+            absent = (join(decode_codon(i)) for i in 0:63 if iszero((present >> i) & 1))
+            throw(ArgumentError("Missing codons: $(join(absent, ", "))"))
         end
         return new(name, Tuple(tbl), expand_genetic_code(tbl))
     end
@@ -180,7 +182,7 @@ function Base.get(tables::TransTables, id::Integer, default)
     return isnothing(code) ? default : code
 end
 
-Base.get(::TransTables, id, default) = default
+Base.get(::TransTables, _, default) = default
 
 function Base.iterate(tables::TransTables, i = 1)
     while i <= length(tables.codes)

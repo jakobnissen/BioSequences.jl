@@ -31,7 +31,7 @@ end
 @inline function simd_lt_byte(x::UInt64, byte::UInt8)
     T = NTuple{8, VecElement{UInt8}}
     x = reinterpret(T, x)
-    y = ntuple(i -> VecElement(byte), Val{8}())
+    y = ntuple(_ -> VecElement(byte), Val{8}())
     s = """
     %res = icmp ult <8 x i8> %0, %1
     %resb = sext <8 x i1> %res to <8 x i8>
@@ -44,7 +44,7 @@ end
 @inline function sub_byte(x::UInt64, byte::UInt8)
     T = NTuple{8, VecElement{UInt8}}
     x = reinterpret(T, x)
-    y = ntuple(i -> VecElement(byte), Val{8}())
+    y = ntuple(_ -> VecElement(byte), Val{8}())
     s = """
     %res = sub <8 x i8> %0, %1
     ret <8 x i8> %res
@@ -117,7 +117,7 @@ end
     y = enumerate_nibbles(x)
     y = (y >>> 1) | (y >>> 2)
     y &= 0x1111111111111111
-    return y ⊻= 0x1111111111111111
+    return y ⊻ 0x1111111111111111
 end
 
 # Zero out the four ambiguous amino acids B, J, Z, X
