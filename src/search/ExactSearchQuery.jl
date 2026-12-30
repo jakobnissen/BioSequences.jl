@@ -78,6 +78,10 @@ Construct an [`ExactSearchQuery`](@ref) predicate for use with `Base` find funct
 # Arguments
 - `pat`: A concrete `BioSequence` that is the subsequence you want to search for.
 - `comparator`: A function used to compare the symbols between sequences. `isequal` by default.
+
+!!! warning
+    The query aliases `pat`. Do not mutate `pat` while the query is in use, or
+    searches may return wrong results. If it might be mutated, pass `copy(pat)` instead.
 """
 function ExactSearchQuery(pat::BioSequence, comparator::Function = isequal)
     m = length(pat)

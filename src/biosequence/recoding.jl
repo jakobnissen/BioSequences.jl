@@ -78,9 +78,11 @@ end
 # or nothing on success. The caller knows how src relates to the user's input,
 # so it translates the index and throws. Conversion to the symbol type can
 # still throw directly.
-# Both regions are bounded, equally long and safe to traverse forwards.
+# Both regions are bounded and equally long. Kernels must handle overlap between
+# them, as if src was read before the first write.
 function try_copy_encoded!(scheme::RecodingScheme, dst::BioSequence, src)::Union{Nothing, Int}
     A = Alphabet(dst)
+    src = unalias(dst, src)
     i = firstindex(src)
     for j in eachindex(dst)
         code = tryrecode_at(scheme, A, src, i)

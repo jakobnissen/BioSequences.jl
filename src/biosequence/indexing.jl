@@ -76,11 +76,35 @@ Base.@propagate_inbounds function Base.setindex!(x::BioSequence, v, i::Integer)
     encoded_setindex!(x, data, i)
 end
 
+"""
+    setindex!(seq::BioSequence, x, locs)
+
+Set the symbols of `seq` at the indices `locs` to the elements of `x`. This is
+the function called by `seq[locs] = x`. `locs` can be a range or vector of
+indices, a vector of `Bool`, or `:`. Throw a `DimensionMismatch` if the length
+of `x` differs from the number of indices.
+
+!!! warning
+    The result is unspecified if `x` aliases `seq`.
+    If it might, pass `copy(x)` instead.
+
+# Examples
+```jldoctest
+julia> seq = dna"ACGTTG";
+
+julia> seq[2:3] = dna"TT";
+
+julia> seq
+6nt DNA Sequence:
+ATTTTG
+```
+"""
 Base.@propagate_inbounds function Base.setindex!(seq::BioSequence, x, locs::AbstractVector{<:Integer})
     @boundscheck checkbounds(seq, locs)
     @boundscheck if length(x) != length(locs)
         throw(DimensionMismatch("Attempt to assign $(length(x)) values to $(length(locs)) destinations"))
     end
+    x = unalias(seq, x)
     for (i, xi) in zip(locs, x)
         @boundscheck checkbounds(seq, i)
         seq[i] = xi
@@ -94,6 +118,7 @@ Base.@propagate_inbounds function Base.setindex!(seq::BioSequence, x, locs::Abst
     @boundscheck if length(x) != n
         throw(DimensionMismatch("Attempt to assign $(length(x)) values to $n destinations"))
     end
+    x = unalias(seq, x)
     j = 0
     @inbounds for i in eachindex(locs)
         if locs[i]

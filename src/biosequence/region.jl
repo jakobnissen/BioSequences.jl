@@ -41,6 +41,7 @@ function checked_region(s::AbstractString, start, n)
 end
 
 storage_owner(x::SequenceRegion) = storage_owner(x.source)
+owner_span(x::SequenceRegion) = owner_span(x.source)[x.start:x.start+x.len-1]
 function snapshot_source(x::SequenceRegion)
     return SequenceRegion(x.source[x.start:x.start+x.len-1], 1, x.len)
 end

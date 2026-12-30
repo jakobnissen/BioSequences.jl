@@ -89,3 +89,21 @@ LongSubSeq
 Slicing and `copy` preserve the type of either owning sequence. For a view
 they produce an independent `LongSequence`. Use `view`, `@view` or `@views`
 to share storage, including when taking a view of another view.
+
+### Aliasing arguments
+
+!!! warning
+    Unless otherwise stated, the result of a mutating function is unspecified if
+    its source arguments alias the destination. If they might, `copy` the source first.
+
+An exception is `copyto!` between any of `LongSequence`, `LongSubSeq` and
+`ResizableSeq`. These types guarantee correct behaviour even when the source and
+destination alias. This can be used to move symbols within a sequence:
+
+```jldoctest
+julia> seq = dna"ACGTTG";
+
+julia> copyto!(seq, 2, seq, 1, 4)
+6nt DNA Sequence:
+AACGTG
+```

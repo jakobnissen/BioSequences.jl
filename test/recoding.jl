@@ -162,7 +162,7 @@ end
     r = ResizableSeq(dna"ACGT")
     s = SimpleSeq("ACGU")
     for (dst, src) in ((r, r), (r, view(r, 2:3)), (s, s), (s, B.region(s, 2:3)))
-        snapshot = @inferred B.protect_source(dst, src)
+        snapshot = @inferred B.unalias(dst, src)
         @test snapshot !== src
         @test typeof(snapshot) === typeof(src)
         @test collect(snapshot) == collect(src)

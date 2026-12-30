@@ -24,13 +24,13 @@ end
 
 # More efficient due to copyto!
 function Base.setindex!(
-    seq::SeqOrView{A},
-    other::SeqOrView{A},
+    seq::SeqOrView,
+    other::SeqOrView,
     locs::AbstractUnitRange{<:Integer}
-) where {A <: Alphabet}
+)
     @boundscheck checkbounds(seq, locs)
     @boundscheck if length(other) != length(locs)
-        throw(DimensionMismatch("Attempt to assign $(length(locs)) values to $(length(seq)) destinations"))
+        throw(DimensionMismatch("Attempt to assign $(length(other)) values to $(length(locs)) destinations"))
     end
     copyto!(view(seq, locs), other)
     return seq

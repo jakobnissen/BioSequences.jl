@@ -126,11 +126,16 @@ end
 
 # Fast path for collection types that can be iterated twice.
 function join!(seq::BioSequence, it::Union{AbstractArray, AbstractSet, Tuple})
-    if any(x -> shares_storage(seq, x), it)
-        it = [shares_storage(seq, x) ? snapshot_source(x) : x for x in it]
+    # Resizing seq would change the length of any element that is seq itself.
+    if any(x -> x === seq, it)
+        it = [x === seq ? snapshot_source(x) : x for x in it]
     end
     len = sum(joinlen, it, init=0)
     fit_length!(seq, len)
+    # Check after resizing, when seq covers exactly the symbols to be written.
+    if any(x -> overlaps(seq, x), it)
+        it = [unalias(seq, x) for x in it]
+    end
     _join!(seq, it, len)
 end
 
@@ -139,6 +144,10 @@ end
 
 Concatenate all biosequences or biosymbols in `iter` into `seq`. A fixed-length
 destination must have the exact length of the result.
+
+!!! warning
+    The result is unspecified if any element of `iter` aliases `seq`.
+    Copy such elements first.
 
 # Examples
 ```

@@ -73,6 +73,10 @@ Insert the sequence `x` into a biological sequence `seq` at the given index `i`.
 After splicing, the `seq`'s symbols at indices `i:i+length(x)-1` are equal to `x`,
 and the symbols that were previously there are moved to the right.
 
+!!! warning
+    The result is unspecified if `x` aliases `seq`.
+    If it might, pass `copy(x)` instead.
+
 # Examples
 ```jldoctest
 julia> seq = ResizableSeq(dna"TAGTGCA");
@@ -87,10 +91,13 @@ function spliceinto!(seq::BioSequence, i::Integer, x)
     i == oldlen + 1 && return append!(seq, x)
     @boundscheck checkbounds(seq, i)
     # Prepare x first, so an unsupported source is rejected before resizing.
-    scheme, input = prepare_source(Alphabet(seq), protect_source(seq, x))
+    scheme, input = prepare_source(Alphabet(seq), x)
+    input = pin_source(input)
     n = length(input)
     resize!(seq, oldlen + n)
-    copyto!(region(seq, i+n:length(seq)), region(seq, i:oldlen))
+    tail = region(seq, i+n:length(seq))
+    input = unalias(tail, input)
+    copyto!(tail, region(seq, i:oldlen))
     copy_encoded!(scheme, region(seq, i:i+n-1), input)
     return seq
 end
@@ -104,7 +111,11 @@ first deleted position, and return `seq`.
 This is equivalent to `deleteat!(seq, span); spliceinto!(seq, first(span), x)`,
 but is more efficient.
 `span` must be nonempty, or this function will throw an `ArgumentError`. To handle
-potentially empty spans, check if the span is empty, and if so use `spliceinto(seq, first(span), x)`.
+potentially empty spans, check if the span is empty, and if so use `spliceinto!(seq, first(span), x)`.
+
+!!! warning
+    The result is unspecified if `x` aliases `seq`.
+    If it might, pass `copy(x)` instead.
 
 # Examples
 ```jldoctest
@@ -119,13 +130,18 @@ function spliceinto!(seq::BioSequence, span::UnitRange, x)
     isempty(span) && throw(ArgumentError("span cannot be empty"))
     @boundscheck checkbounds(seq, span)
     oldlen = length(seq)
-    scheme, input = prepare_source(Alphabet(seq), protect_source(seq, x))
+    scheme, input = prepare_source(Alphabet(seq), x)
+    input = pin_source(input)
     xlen = length(input)
     stop = first(span) + xlen - 1
     if length(span) < xlen
         resize!(seq, oldlen + xlen - length(span))
-        copyto!(region(seq, stop+1:length(seq)), region(seq, last(span)+1:oldlen))
+        tail = region(seq, stop+1:length(seq))
+        input = unalias(tail, input)
+        copyto!(tail, region(seq, last(span)+1:oldlen))
     elseif length(span) > xlen
+        # This moves the tail and then removes the symbols at the end.
+        input = unalias(region(seq, stop+1:oldlen), input)
         deleteat!(seq, stop+1:last(span))
     end
     copy_encoded!(scheme, region(seq, first(span):stop), input)
@@ -167,10 +183,15 @@ end
 
 Add a biological sequence `other` onto the end of biological sequence `seq`.
 Modifies and returns `seq`.
+
+!!! warning
+    The result is unspecified if `other` aliases `seq`.
+    If it might, pass `copy(other)` instead.
 """
 function Base.append!(seq::BioSequence, other)
     start = length(seq) + 1
-    scheme, input = prepare_source(Alphabet(seq), protect_source(seq, other))
+    scheme, input = prepare_source(Alphabet(seq), other)
+    input = pin_source(input)
     resize!(seq, length(seq) + length(input))
     copy_encoded!(scheme, region(seq, start:length(seq)), input)
     return seq

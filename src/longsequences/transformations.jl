@@ -70,6 +70,23 @@ function Base.popfirst!(seq::ResizableSeq)
     return x
 end
 
+"""
+    prepend!(seq::ResizableSeq, other)
+
+Add the sequence `other` to the beginning of `seq`.
+Modifies and returns `seq`.
+
+!!! warning
+    The result is unspecified if `other` aliases `seq`.
+    If it might, pass `copy(other)` instead.
+
+# Examples
+```jldoctest
+julia> prepend!(ResizableSeq(dna"ACG"), dna"TT")
+5nt DNA Sequence:
+TTACG
+```
+"""
 function Base.prepend!(seq::ResizableSeq, other)
     # If other is seq itself, input keeps referring to the old content.
     scheme, input = prepare_source(Alphabet(seq), other)

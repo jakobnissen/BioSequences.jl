@@ -1,24 +1,32 @@
 @inline normalize_resizable_seq(x::ResizableSeq{A}) where A =
     new_longsubseq(A, x.data, x.len_offset)
 
-shares_storage(dst::SeqOrView, src::SeqOrView) = parent(dst.data) === parent(src.data)
+# The half-open range of bits that x occupies in its Memory.
+@inline function bitspan(x::SeqOrView)
+    start = 64 * (Base.memoryindex(memoryref(x.data)) - 1) + offset(x)
+    return start, start + length(x) * bits_per_symbol(x)
+end
 
-# A fixed destination can defer overlap handling to the packed copy loop.
-# A resize or splice may move the input before that loop runs.
-needs_snapshot(::FixedSeq, ::SeqOrView) = false
+# This is exact, because the storage of packed sequences is private. No two of them
+# can refer to the same address through different Memory objects.
+# Views can only change the alphabet to one with the same encoding, so all overlapping
+# sequences also have the same packing. Hence, only the Copyable scheme can have
+# overlapping packed arguments. The same goes for translation.
+@inline function overlaps(a::SeqOrView, b::SeqOrView)
+    parent(a.data) === parent(b.data) || return false
+    a_start, a_stop = bitspan(a)
+    b_start, b_stop = bitspan(b)
+    return max(a_start, b_start) < min(a_stop, b_stop)
+end
+
 snapshot_source(x::LongSubSeq) = view(copy(x), :)
 
-function try_copy_encoded!(scheme::Copyable, dst::FixedSeq, src::FixedSeq)
+function try_copy_encoded!(::Copyable, dst::FixedSeq, src::FixedSeq)
     N = length(dst)
-    if shares_storage(dst, src)
-        # Each RefVector extends to the end of the same allocation. Their
-        # length difference gives the distance between starting words.
-        # Include the offsets within those words to get a distance in symbols.
-        delta = (length(src.data) - length(dst.data)) * symbols_per_data_element(dst) +
-            div(offset(dst) - offset(src), bits_per_symbol(dst))
-        if 0 < delta < N
-            return try_copy_encoded!(scheme, dst, copy(src))
-        end
+    overlapping = overlaps(dst, src)
+    if overlapping && first(bitspan(dst)) > first(bitspan(src))
+        copy_backwards!(dst, src)
+        return nothing
     end
 
     id = firstbitindex(dst)
@@ -27,9 +35,9 @@ function try_copy_encoded!(scheme::Copyable, dst::FixedSeq, src::FixedSeq)
     dstdata = dst.data
     srcdata = src.data
 
-    # For a fresh, aligned destination, realign full words in one pass.
+    # For an aligned destination, realign full words in one pass.
     # Leave partial words to the masked loop so adjacent symbols survive.
-    if iszero(offset(id)) && rest >= 64 && parent(dstdata) !== parent(srcdata)
+    if iszero(offset(id)) && rest >= 64 && !overlapping
         words, rest = divrem(rest, 64)
         d, s = Int(index(id)), Int(index(is))
         shift = offset(is)
@@ -63,6 +71,32 @@ function try_copy_encoded!(scheme::Copyable, dst::FixedSeq, src::FixedSeq)
         rest -= k
     end
 
+    return nothing
+end
+
+# Copy from the end, so symbols in src are read before dst overwrites them when dst
+# begins after src in the same Memory.
+# This is used to handle aliasing.
+function copy_backwards!(dst::FixedSeq, src::FixedSeq)
+    rest = (length(dst) * bits_per_symbol(dst)) % UInt
+    # Position of the last bit yet to be copied
+    id = firstbitindex(dst) + (rest - 1)
+    is = firstbitindex(src) + (rest - 1)
+    dstdata = dst.data
+    srcdata = src.data
+    @inbounds while rest > 0
+        # Move the top `k` remaining bits, bounded by the start of either word.
+        k = min(offset(id) + 1, offset(is) + 1, rest)
+        dshift = (offset(id) + 1 - k) & 63
+        sshift = (offset(is) + 1 - k) & 63
+        m = bitmask(k) << dshift
+        x = dstdata[index(id)]
+        y = (srcdata[index(is)] >> sshift) << dshift
+        dstdata[index(id)] = (y & m) | (x & ~m)
+        id -= k
+        is -= k
+        rest -= k
+    end
     return nothing
 end
 

@@ -2,9 +2,10 @@
     LongSubSeq(seq, range)
 
 A fixed-length view sharing the storage of a sequence. Changes through the
-view affect the original sequence and vice versa. Avoid modifying the
-underlying data through another alias while using the view. Resizing a
-`ResizableSeq` can leave the view pointing to the previous allocation.
+view affect the original sequence and vice versa. Unless otherwise stated,
+the result of a mutating function is unspecified if its source arguments
+alias the destination. Resizing a `ResizableSeq` can leave the view pointing
+to the previous allocation.
 
 ```jldoctest
 julia> view(dna"TAGA", 2:3)
