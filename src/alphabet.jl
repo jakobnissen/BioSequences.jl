@@ -19,13 +19,16 @@ and T for a DNA alphabet that requires only 2 bits to represent each symbol.
 * Alphabets span a *finite* set of biological symbols.
 * The alphabet controls the encoding from some internal "encoded data" to a `BioSymbol`
   of the alphabet's element type, as well as the decoding, the inverse process.
-* An `Alphabet`'s `encode` method must not produce invalid data.
+* The alphabet determines the scalar code. For valid symbols,
+  `extract_encoded_element(s, i) == encode(Alphabet(s), s[i])`.
+* An `Alphabet`'s `tryencode` method must not produce invalid data.
 
 ### Required methods
 Every subtype `A` of `Alphabet` must implement:
 * `Base.eltype(::Type{A})::Type{S}` for some eltype `S`, which must be a `BioSymbol`.
 * `symbols(::A)::Tuple{Vararg{S}}`. This gives tuples of all symbols in the set of `A`.
-* `encode(::A, ::S)::E` encodes a symbol to an internal data eltype `E`.
+* `tryencode(::A, ::S)::Union{Nothing, E}` encodes a symbol to an internal data
+  eltype `E`, or returns `nothing` if the symbol is not in the alphabet.
 * `decode(::A, ::E)::S` decodes an internal data eltype `E` to a symbol `S`.
 * Except for `eltype`, which must follow `Base` conventions, all functions operating
   on `Alphabet` should operate on instances of the alphabet, not the type.
@@ -38,7 +41,6 @@ the encoded representation `E` must be of type `UInt`, and you must also impleme
 ### Optional methods
 * `BitsPerSymbol` for compatibility with existing `BioSequence`s
 * `AsciiAlphabet` for increased printing/writing efficiency
-* `tryencode` for fallible encoding.
 """
 abstract type Alphabet end
 
@@ -52,7 +54,7 @@ function has_interface(::Type{Alphabet}, A::Alphabet)
         eltype(typeof(A)) <: BioSymbol || return false
         syms = symbols(A)
         (syms isa Tuple{Vararg{eltype(typeof(A))}} && length(syms) > 0) || return false
-        codes = map(i -> encode(A, i), syms)
+        codes = map(i -> tryencode(A, i), syms)
         codes isa (NTuple{N, T} where {N, T <: Union{UInt8, UInt16, UInt32, UInt64}}) || return false
         recodes = map(i -> decode(A, i), codes)
         syms == recodes || return false
@@ -95,19 +97,25 @@ Internal function; do not use it in user code.
 Encode the `BioSymbol` `s` to an internal representation using an [`Alphabet`](@ref).
 This encoding is checked to enforce valid data elements.
 If `s` cannot be encoded to the given alphabet, throw an `EncodeError`.
-
+Alphabets must implement [`tryencode`](@ref) instead of this function.
 """
 @inline function encode(A::Alphabet, s::BioSymbol)
     y = @inline tryencode(A, s)
     return y === nothing ? throw(EncodeError(A, s)) : y
 end
 
-tryencode(A::Alphabet, s::Any) = nothing
+# Values of other types are never in the alphabet. For its own symbols, do not
+# let a missing method look like an encoding failure.
+function tryencode(A::Alphabet, s::Any)
+    s isa eltype(typeof(A)) && throw(MethodError(tryencode, (A, s)))
+    return nothing
+end
 
 """
     tryencode(::Alphabet, x::S)
 Try to encode a `BioSymbol` `x` to the internal representation of [`Alphabet`](@ref),
-returning `nothing` if not successful.
+returning `nothing` if not successful. Every alphabet must implement this method
+for its element type.
 
 See also: [`encode`](@ref), [`decode`](@ref)
 """
@@ -130,13 +138,14 @@ true
 """
 struct EncodeError{A<:Alphabet,T} <: Exception
     val::T
+    index::Union{Nothing, Int}
 
-    global function new_encodeerror(::A, val::T) where {A<:Alphabet,T}
-        return new{A,T}(val)
+    global function new_encodeerror(::A, val::T, index) where {A<:Alphabet,T}
+        return new{A,T}(val, index)
     end
 end
 
-EncodeError(a::Alphabet, val) = new_encodeerror(a, val)
+EncodeError(a::Alphabet, val, index=nothing) = new_encodeerror(a, val, index)
 
 function Base.showerror(io::IO, err::EncodeError{A}) where {A}
     val = err.val
@@ -148,6 +157,7 @@ function Base.showerror(io::IO, err::EncodeError{A}) where {A}
         string(err.val)
     end
     print(io, "cannot encode " * char_repr * " in ", A)
+    isnothing(err.index) || print(io, " at index ", err.index)
 end
 
 """
@@ -283,7 +293,7 @@ end
 end
 
 # AsciiAlphabet trait - add to user defined type to use speedups.
-# Must define methods codetype, BioSymbols.stringbyte, ascii_encode
+# Must define methods codetype, BioSymbols.stringbyte, tryencode_ascii
 "Abstract trait for ASCII/Unicode dispatch. See `AsciiAlphabet`"
 abstract type AlphabetCode end
 
@@ -292,7 +302,7 @@ abstract type AlphabetCode end
 
 Trait for an alphabet that uses ASCII characters as its string representation.
 Define `codetype(A) = AsciiAlphabet()` for a user-defined `Alphabet` `A` to gain speed.
-Methods needed: `BioSymbols.stringbyte(::eltype(A))` and `ascii_encode(A, ::UInt8)`.
+Methods needed: `BioSymbols.stringbyte(::eltype(A))` and `tryencode_ascii(A, ::UInt8)`.
 """
 struct AsciiAlphabet <: AlphabetCode end
 
@@ -304,16 +314,24 @@ codetype(::KNOWN_ALPHABETS) = AsciiAlphabet()
 codetype(::Alphabet) = UnicodeAlphabet()
 
 """
-	ascii_encode(::Alphabet, b::UInt8)::UInt8
+    tryencode_ascii(::Alphabet, b::UInt8)::Union{Nothing, UInt}
 
-Encode the ASCII character represented by `b` to the internal alphabet encoding.
+Return the same code as ordinary encoding, or `nothing` for every invalid or non-ASCII byte.
 For example, the input byte `UInt8('C')` is encoded to `0x01` and `0x02` for
 2- and 4-bit DNA alphabets, respectively.
 This method is only needed if the `Alphabet` is an `AsciiAlphabet`.
 
 See also: [`BioSequences.AsciiAlphabet`](@ref)
 """
-function ascii_encode end
+function tryencode_ascii end
+
+# Batch encoders discard the entire word on failure, so an invalid code
+# can be left in place until the word has been checked. The second value is
+# nonzero for invalid bytes. ORing raw bits is faster than comparing each byte.
+@inline function ascii_code(A, byte)
+    code = tryencode_ascii(A, byte)
+    return something(code, zero(UInt)), UInt8(isnothing(code))
+end
 
 for (anum, atype) in enumerate((DNAAlphabet{4}, DNAAlphabet{2}, RNAAlphabet{4},
     RNAAlphabet{2}, AminoAcidAlphabet))
@@ -329,7 +347,14 @@ for (anum, atype) in enumerate((DNAAlphabet{4}, DNAAlphabet{2}, RNAAlphabet{4},
             end
             Tuple(bytes)
         end
-        ascii_encode(::$(atype), x::UInt8) = @inbounds $(tablename)[x + 1]
+        @inline function ascii_code(::$(atype), x::UInt8)
+            code = @inbounds $(tablename)[x + 1]
+            return UInt(code), code & 0x80
+        end
+        @inline function tryencode_ascii(A::$(atype), x::UInt8)
+            code, invalid = ascii_code(A, x)
+            return iszero(invalid) ? code : nothing
+        end
     end
 end
 
@@ -353,10 +378,10 @@ const GUESS_ALPHABET_LUT = let
 end
 
 """
-    guess_alphabet(s::Union{AbstractString, AbstractVector{UInt8}}) -> Union{Integer, Alphabet}
+    guess_alphabet(s::AbstractString) -> Union{Integer, Alphabet}
 
 Pick an `Alphabet` that can encode input `s`. If no `Alphabet` can encode it, return the index of the first
-byte in the input that is not encodable in any alphabet.
+character in the input that is not encodable in any alphabet.
 This function only knows about the alphabets listed below. If multiple alphabets are possible,
 pick the first from the order below (i.e. `DNAAlphabet{2}()` if possible, otherwise `RNAAlphabet{2}()`, etc.).
 1. `DNAAlphabet{2}()`
@@ -385,9 +410,15 @@ julia> guess_alphabet("UAGCSKMU")
 RNAAlphabet{4}()
 ```
 """
-function guess_alphabet(v::AbstractVector{UInt8})
+function guess_alphabet(s::AbstractString)
+    return _guess_alphabet(has_utf8_codeunits(typeof(s)) ? codeunits(s) : s)
+end
+
+function _guess_alphabet(v)
     possibilities = 0x0f
-    for (index, byte) in pairs(v)
+    for (index, x) in pairs(v)
+        x isa AbstractChar && !isascii(x) && return index
+        byte = UInt8(x)
         lut_byte = @inbounds GUESS_ALPHABET_LUT[div(byte & 0x7f, 2) + 0x01]
         lut_value = (lut_byte >>> (4 * isodd(byte))) & 0x0f
         possibilities &= (lut_value * (byte < 0x80))
@@ -403,4 +434,3 @@ function guess_alphabet(v::AbstractVector{UInt8})
         AminoAcidAlphabet()
     end
 end
-guess_alphabet(s::AbstractString) = guess_alphabet(codeunits(s))

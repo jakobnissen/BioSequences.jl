@@ -30,7 +30,7 @@ end
     return true
 end
 
-@inline function Base.checkbounds(seq::BioSequence, range::UnitRange)
+@inline function Base.checkbounds(seq::BioSequence, range::AbstractUnitRange{<:Integer})
     if !isempty(range) && (first(range) < 1 || last(range) > length(seq))
         throw(BoundsError(seq, range))
     end

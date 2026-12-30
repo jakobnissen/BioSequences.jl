@@ -36,7 +36,7 @@ Base.length(x::LongSequence) = x.len
 Base.length(x::OffsetSeq) = Int(x.len_offset & LENGTH_MASK)
 offset(::LongSequence) = 0
 offset(x::OffsetSeq) = Int(x.len_offset >> 58)
-encoded_data_eltype(::Type{<:SeqOrView}) = UInt64
+encoded_data_eltype(::Type{<:SeqOrView}) = UInt
 symbols_per_data_element(x::SeqOrView) = div(64, bits_per_symbol(x))
 
 Base.similar(::LongSubSeq{A}, n::Integer) where A = LongSequence{A}(undef, n)
@@ -44,9 +44,7 @@ Base.empty(::LongSubSeq{A}) where A = LongSequence{A}()
 Base.copy(x::SeqOrView) = copyto!(similar(x), x)
 
 Base.@propagate_inbounds function LongSubSeq{A}(seq::SeqOrView{B}, part::AbstractUnitRange{<:Integer}) where {A, B}
-    compatible = A <: StandardNucleotideAlphabet && B <: StandardNucleotideAlphabet &&
-        bits_per_symbol(A()) == bits_per_symbol(B())
-    if A !== B && !compatible
+    if !(recoding_scheme(A(), B()) isa Copyable)
         throw(ArgumentError("incompatible view alphabet"))
     end
     @boundscheck checkbounds(seq, part)
@@ -62,3 +60,12 @@ Base.@propagate_inbounds LongSubSeq(seq::SeqOrView{A}, r::AbstractUnitRange) whe
 LongSubSeq(seq::SeqOrView, ::Colon) = LongSubSeq(seq)
 Base.@propagate_inbounds Base.view(seq::SeqOrView, r::Union{Colon, AbstractUnitRange}) = LongSubSeq(seq, r)
 owning_type(::LongSubSeq{A}) where A = LongSequence{A}
+
+@inline region(x::SeqOrView, r) = view(x, r)
+
+# OneTo identifies a prefix at dispatch time. It shares the storage and the
+# known zero bit offset of the original LongSequence.
+@inline function region(x::LongSequence{A}, r::Base.OneTo{Int}) where A
+    checkbounds(x, r)
+    return new_longsequence(A, x.data, length(r))
+end

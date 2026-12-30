@@ -79,14 +79,28 @@ end
     (Tuple(enc_lut), Tuple(dec_lut))
 end
 
-function BioSequences.encode(::ReducedAAAlphabet, aa::AminoAcid)
+function BioSequences.tryencode(::ReducedAAAlphabet, aa::AminoAcid)
     i = reinterpret(UInt8, aa)
-    (i ≥ length(ENC_LUT) || ENC_LUT[i + 0x01] === 0xff) && throw(EncodeError(ReducedAAAlphabet(), aa))
+    (i ≥ length(ENC_LUT) || ENC_LUT[i + 0x01] === 0xff) && return nothing
     ENC_LUT[i + 0x01] % UInt
 end
 
 function BioSequences.decode(::ReducedAAAlphabet, x::UInt)
     DEC_LUT[x + UInt(1)]
+end
+
+# Defines encode, but not the required tryencode
+struct EncodeOnlyAlphabet <: Alphabet end
+Base.eltype(::Type{EncodeOnlyAlphabet}) = DNA
+BioSequences.symbols(::EncodeOnlyAlphabet) = (DNA_A,)
+BioSequences.BitsPerSymbol(::EncodeOnlyAlphabet) = BioSequences.BitsPerSymbol{2}()
+BioSequences.encode(::EncodeOnlyAlphabet, ::DNA) = UInt(0)
+BioSequences.decode(::EncodeOnlyAlphabet, ::UInt) = DNA_A
+
+@testset "Missing tryencode" begin
+    @test !BioSequences.has_interface(Alphabet, EncodeOnlyAlphabet())
+    @test_throws MethodError LongSequence{EncodeOnlyAlphabet}([DNA_A])
+    @test tryencode(EncodeOnlyAlphabet(), RNA_A) === nothing
 end
 
 @testset "Custom Alphabet" begin
@@ -227,7 +241,7 @@ end
         (AminoAcidAlphabet(), ["Q", "PLBMW", "***"])
     ]
         for S in Ss
-            for T in [String, SubString, Vector{UInt8}, Test.GenericString]
+            for T in [String, SubString, Test.GenericString]
                 @test guess_alphabet(T(S)) == A
                 @test bioseq(T(S)) isa LongSequence{typeof(A)}
             end
@@ -238,7 +252,7 @@ end
         (7, "ATCGAT???"),
         (1, ";")
     ]
-        for T in [String, SubString, Vector{UInt8}, Test.GenericString]
+        for T in [String, SubString, Test.GenericString]
             @test guess_alphabet(T(S)) == index
             @test_throws BioSequences.EncodeError bioseq(T(S))
         end

@@ -17,6 +17,14 @@ end
 Base.eltype(::Type{LongSeqChunks}) = UInt64
 Base.length(it::LongSeqChunks) = it.last_index % Int
 
+"""
+    iter_chunks(seq)
+
+Optional private reader for packed sequences in logical symbol order.
+Return an iterator of full `UInt64` words with the first symbol in the low
+bits, plus a pair `(tail_word, tail_bits)`. Only the lowest `tail_bits` bits
+(0–63) of the tail are meaningful. Use `parts` for physical word boundaries.
+"""
 function iter_chunks(seq::LongSequence)::Tuple{LongSeqChunks, Tuple{UInt64, UInt8}}
     v = seq.data
     seqlen = length(seq)

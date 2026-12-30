@@ -98,7 +98,10 @@ end
 
 struct CustomTwoBitAlphabet <: NucleicAcidAlphabet{2} end
 Base.eltype(::Type{CustomTwoBitAlphabet}) = DNA
-BioSequences.encode(::CustomTwoBitAlphabet, x::DNA) = BioSequences.encode(DNAAlphabet{2}(), x) ⊻ UInt(3)
+function BioSequences.tryencode(::CustomTwoBitAlphabet, x::DNA)
+    code = BioSequences.tryencode(DNAAlphabet{2}(), x)
+    return isnothing(code) ? nothing : code ⊻ UInt(3)
+end
 BioSequences.decode(::CustomTwoBitAlphabet, x::UInt) = BioSequences.decode(DNAAlphabet{2}(), x ⊻ UInt(3))
 
 @testset "Custom 2-bit alphabet" begin

@@ -1,12 +1,23 @@
-# Keep spare words on both sides so growth at either end is amortized O(1).
+# Number of words to allocate when growing to hold `words` words. This is the
+# growth scheme of Vector in Base: Fast for small sizes, then by 1/8.
+function overallocation(words::Int)
+    exp2 = 8 * sizeof(words) - leading_zeros(words)
+    return words + 3 * (1 << div(7 * exp2, 8)) + div(words, 8)
+end
+
+# Move to a new allocation, leaving room for `front` new symbols at the start.
+# When growing at the end, put all spare words there. When growing at the front,
+# split them between both ends. Otherwise, alternating between the ends would
+# reallocate every time, since each allocation would lack room at the other end.
 # The old Memory stays alive as long as any outstanding view references it.
 function reallocate!(seq::ResizableSeq{A}, len::Int, front::Int, force::Bool) where A
     words = seq_data_len(A, len)
-    spare = force ? 0 : max(1, words ÷ 2)
-    mem = Memory{UInt64}(undef, words + 2spare)
-    data = iszero(spare) ? RefVector(mem) : RefVector(memoryref(mem, spare + 1))
+    mem = Memory{UInt64}(undef, force ? words : overallocation(words))
+    front_spare = iszero(front) ? 0 : div(length(mem) - words, 2)
+    data = iszero(front_spare) ? RefVector(mem) : RefVector(memoryref(mem, front_spare + 1))
     tmp = new_resizableseq(A, data, pack_length(len, 0))
-    copyto!(tmp, front + 1, seq, 1, min(length(seq), len))
+    n = min(length(seq), len)
+    copyto!(view(tmp, front+1:front+n), view(seq, 1:n))
     seq.data = tmp.data
     seq.len_offset = tmp.len_offset
     return seq
@@ -60,11 +71,13 @@ function Base.popfirst!(seq::ResizableSeq)
 end
 
 function Base.prepend!(seq::ResizableSeq, other)
-    src = other === seq ? view(seq, :) : other
-    n = length(src)
+    # If other is seq itself, input keeps referring to the old content.
+    scheme, input = prepare_source(Alphabet(seq), other)
+    n = length(input)
     iszero(n) && return seq
     grow_front!(seq, n)
-    return copyto!(seq, 1, src, 1, n)
+    copy_encoded!(scheme, view(seq, 1:n), input)
+    return seq
 end
 
 # Reject operations that would otherwise move symbols before trying to resize.

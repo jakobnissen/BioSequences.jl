@@ -60,6 +60,7 @@ end
 
 @testset "LongSequences" begin
     include("longsequences/basics.jl")
+    include("recoding.jl")
     include("longsequences/conversion.jl")
     include("longsequences/seqview.jl")
     include("longsequences/hashing.jl")

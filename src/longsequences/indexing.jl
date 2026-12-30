@@ -12,22 +12,14 @@ end
 
 @inline function extract_encoded_element(x::SeqOrView, i::Integer)
     bi = bitindex(x, i % UInt)
-    extract_encoded_element(bi, x.data)
-end
-
-@inline function encoded_setindex!(s::SeqOrView, v::UInt64, i::BitIndex)
-    vi, off = i
-    data = s.data
-    bits = @inbounds data[vi]
-    @inbounds data[vi] = (UInt(v) << off) | (bits & ~(bitmask(i) << off))
-    return s
+    extract_encoded_element(bi, x.data) % UInt
 end
 
 # More efficient due to copyto!
 function Base.getindex(seq::SeqOrView, part::AbstractUnitRange{<:Integer})
 	@boundscheck checkbounds(seq, part)
 	newseq = similar(seq, length(part))
-	return copyto!(newseq, 1, seq, first(part), length(part))
+	return copyto!(newseq, view(seq, part))
 end
 
 # More efficient due to copyto!
@@ -40,7 +32,8 @@ function Base.setindex!(
     @boundscheck if length(other) != length(locs)
         throw(DimensionMismatch("Attempt to assign $(length(locs)) values to $(length(seq)) destinations"))
     end
-    return copyto!(seq, first(locs), other, 1, length(locs))
+    copyto!(view(seq, locs), other)
+    return seq
 end
 
 @inline function encoded_setindex!(
@@ -55,7 +48,7 @@ end
     vi, off = i
     data = s.data
     bits = @inbounds data[vi]
-	v_ = v % encoded_data_eltype(typeof(s))
+	v_ = v % UInt64
     @inbounds data[vi] = (v_ << off) | (bits & ~(bitmask(i) << off))
     return s
 end

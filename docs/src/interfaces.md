@@ -49,10 +49,10 @@ julia> const (ENC_LUT, DEC_LUT) = let
        end
 ((0x02, 0xff, 0x0b, 0x0a, 0x01, 0x0c, 0x09, 0x03, 0x0e, 0xff, 0x00, 0x0d, 0x0f, 0x07, 0x06, 0x04, 0x05, 0x08, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff), (AA_L, AA_C, AA_A, AA_G, AA_S, AA_T, AA_P, AA_F, AA_W, AA_E, AA_D, AA_N, AA_Q, AA_K, AA_H, AA_M))
 
-julia> function BioSequences.encode(::ReducedAAAlphabet, aa::AminoAcid)
+julia> function BioSequences.tryencode(::ReducedAAAlphabet, aa::AminoAcid)
            i = reinterpret(UInt8, aa) + 0x01
-           (i ≥ length(ENC_LUT) || @inbounds ENC_LUT[i] === 0xff) && throw(DomainError(aa))
-           (@inbounds ENC_LUT[i]) % UInt
+           (i > length(ENC_LUT) || ENC_LUT[i] === 0xff) && return nothing
+           return ENC_LUT[i] % UInt
        end
 
 julia> function BioSequences.decode(::ReducedAAAlphabet, x::UInt)
@@ -65,7 +65,17 @@ true
 
 ```
 
+To opt into fast ASCII input and output, define `BioSequences.codetype(A)`
+to return `BioSequences.AsciiAlphabet()`, implement `BioSymbols.stringbyte` for
+your symbol type and implement `BioSequences.tryencode_ascii(A, byte::UInt8)`.
+For all 256 bytes, return the ordinary `UInt` code for accepted ASCII
+characters and `nothing` for invalid or non-ASCII bytes.
+
 ## Implementing custom BioSequences
+
+The alphabet defines each scalar code. For every valid symbol,
+`extract_encoded_element(s, i) == encode(Alphabet(s), s[i])`. Use `UInt` for
+these codes, independently of storage word size, packing order or alignment.
 
 Recall the required methods that define the [`BioSequence`](@ref) interface.
 

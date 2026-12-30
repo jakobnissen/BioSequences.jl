@@ -61,7 +61,7 @@ function Base.insert!(seq::BioSequence, i::Integer, x)
     i == length(seq) + 1 && return push!(seq, x)
     checkbounds(seq, i)
     resize!(seq, length(seq) + 1)
-    copyto!(seq, i + 1, seq, i, lastindex(seq) - i)
+    copyto!(region(seq, i+1:length(seq)), region(seq, i:length(seq)-1))
     @inbounds seq[i] = x
     return seq
 end
@@ -78,7 +78,7 @@ and the symbols that were previously there are moved to the right.
 julia> seq = ResizableSeq(dna"TAGTGCA");
 
 julia> spliceinto!(seq, 3, "CAGGA")
-12nt DNA sequence:
+12nt DNA Sequence:
 TACAGGAGTGCA
 ```
 """
@@ -86,9 +86,12 @@ function spliceinto!(seq::BioSequence, i::Integer, x)
     oldlen = length(seq)
     i == oldlen + 1 && return append!(seq, x)
     @boundscheck checkbounds(seq, i)
-    resize!(seq, oldlen + length(x))
-    copyto!(seq, i + length(x), seq, i, oldlen - i + 1)
-    copyto!(seq, i, x, 1, length(x))
+    # Prepare x first, so an unsupported source is rejected before resizing.
+    scheme, input = prepare_source(Alphabet(seq), protect_source(seq, x))
+    n = length(input)
+    resize!(seq, oldlen + n)
+    copyto!(region(seq, i+n:length(seq)), region(seq, i:oldlen))
+    copy_encoded!(scheme, region(seq, i:i+n-1), input)
     return seq
 end
 
@@ -108,7 +111,7 @@ potentially empty spans, check if the span is empty, and if so use `spliceinto(s
 julia> seq = ResizableSeq(dna"TAGTGCA");
 
 julia> spliceinto!(seq, 3:5, "CAGGA")
-9nt DNA sequence:
+9nt DNA Sequence:
 TACAGGACA
 ```
 """
@@ -116,22 +119,16 @@ function spliceinto!(seq::BioSequence, span::UnitRange, x)
     isempty(span) && throw(ArgumentError("span cannot be empty"))
     @boundscheck checkbounds(seq, span)
     oldlen = length(seq)
-    xlen = length(x)
-    if length(span) == xlen
-        # Same lengths: Just copy in x
-        copyto!(seq, first(span), x, 1, length(span))
-    elseif length(span) < xlen
-        # x is longer. Resize and shift to make room for more symbols,
-        # then copy in x
+    scheme, input = prepare_source(Alphabet(seq), protect_source(seq, x))
+    xlen = length(input)
+    stop = first(span) + xlen - 1
+    if length(span) < xlen
         resize!(seq, oldlen + xlen - length(span))
-        copyto!(seq, first(span) + xlen, seq, last(span) + 1, oldlen - last(span))
-        copyto!(seq, first(span), x, 1, xlen)
-    else
-        # Span is longer. Delete the rightmost bases (to cause the smallest possible shift),
-        # then copy in
-        deleteat!(seq, first(span) + xlen:last(span))
-        copyto!(seq, first(span), x, 1, xlen)
+        copyto!(region(seq, stop+1:length(seq)), region(seq, last(span)+1:oldlen))
+    elseif length(span) > xlen
+        deleteat!(seq, stop+1:last(span))
     end
+    copy_encoded!(scheme, region(seq, first(span):stop), input)
     return seq
 end
 
@@ -144,7 +141,8 @@ Modifies the input sequence.
 """
 function Base.deleteat!(seq::BioSequence, range::UnitRange{<:Integer})
     checkbounds(seq, range)
-    copyto!(seq, range.start, seq, range.stop + 1, length(seq) - range.stop)
+    isempty(range) && return seq
+    copyto!(region(seq, first(range):length(seq)-length(range)), region(seq, last(range)+1:length(seq)))
     resize!(seq, length(seq) - length(range))
     return seq
 end
@@ -159,7 +157,7 @@ Modifies the input sequence.
 """
 function Base.deleteat!(seq::BioSequence, i::Integer)
     checkbounds(seq, i)
-    copyto!(seq, i, seq, i + 1, length(seq) - i)
+    copyto!(region(seq, i:length(seq)-1), region(seq, i+1:length(seq)))
     resize!(seq, length(seq) - 1)
     return seq
 end
@@ -172,9 +170,9 @@ Modifies and returns `seq`.
 """
 function Base.append!(seq::BioSequence, other)
     start = length(seq) + 1
-    n = length(other)
-    resize!(seq, length(seq) + n)
-    copyto!(seq, start, other, 1, n)
+    scheme, input = prepare_source(Alphabet(seq), protect_source(seq, other))
+    resize!(seq, length(seq) + length(input))
+    copy_encoded!(scheme, region(seq, start:length(seq)), input)
     return seq
 end
 
@@ -200,7 +198,7 @@ Insert a biological symbol `x` at the beginning of a biological sequence `seq`.
 """
 function Base.pushfirst!(seq::BioSequence, x)
     resize!(seq, length(seq) + 1)
-    copyto!(seq, 2, seq, 1, length(seq) - 1)
+    copyto!(region(seq, 2:length(seq)), region(seq, 1:length(seq)-1))
     @inbounds seq[firstindex(seq)] = x
     return seq
 end

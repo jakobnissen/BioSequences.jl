@@ -634,8 +634,10 @@ Result of matching by `Regex`.
 
 # Examples
 ```jldoctest
-julia> match(biore"A(C[TG])+N(CA)"d, dna"ACGACA")
-BioSequences.RE.RegexMatch{LongSequence{DNAAlphabet{4}}}(ACGACA, [1, 7, 2, 4, 4, 0, 5, 7])
+julia> m = match(biore"A(C[TG])+N(CA)"d, dna"ACGACA");
+
+julia> String(matched(m))
+"ACGACA"
 ```
 """
 struct RegexMatch{S}

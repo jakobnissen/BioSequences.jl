@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
 ## [4.0.0]
+* Wrap byte vectors with `StringView` from Base for construction,
+  copying and alphabet detection, for example `LongDNA{4}(StringView(bytes))`.
+* Remove constructors taking a source and a range. Pass a view instead, for example
+  `LongDNA{2}(view(src, 5:9))` instead of `LongDNA{2}(src, 5:9)`.
+* Custom alphabets must now implement `BioSequences.tryencode`, which returns
+  `nothing` for symbols not in the alphabet, instead of `BioSequences.encode`.
+* Custom ASCII alphabets now implement `BioSequences.tryencode_ascii` and
+  return a `UInt` code or `nothing` for each byte.
 * Custom `BioSequence` types must define `==` and `isless` to support comparison.
   Comparing incompatible alphabets now throws, even for empty sequences.
 * Translation API has been upgrades:
@@ -24,7 +32,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 * `LongSequence` now has fixed length. Wrap existing sequences in
   `ResizableSeq(seq)` for length-changing operations, including `filter!`
   and `ungap!`. Use `pushfirst!`, `popfirst!` and `prepend!` for front edits.
-* Bump minimum Julia compat to v1.11
+* Require Julia 1.14 or later.
 
 ## [3.5.0]
 * Add `spliceinto!`. This function inserts a sequence into a biosequence,

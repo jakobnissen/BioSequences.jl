@@ -1,71 +1,29 @@
-###
-### Copying
-###
-###
-### Copying methods for biological sequences.
-###
-### This file is a part of BioJulia.
-### License is MIT: https://github.com/BioJulia/BioSequences.jl/blob/master/LICENSE.md
+@inline normalize_resizable_seq(x::ResizableSeq{A}) where A =
+    new_longsubseq(A, x.data, x.len_offset)
 
-"""
-    copy!(dst::SeqOrView, src::BioSequence)
+shares_storage(dst::SeqOrView, src::SeqOrView) = parent(dst.data) === parent(src.data)
 
-Copy the content of `src` to `dst` in place, resizing a `ResizableSeq` to fit.
-The alphabets of `src` and `dst` must be compatible.
+# A fixed destination can defer overlap handling to the packed copy loop.
+# A resize or splice may move the input before that loop runs.
+needs_snapshot(::FixedSeq, ::SeqOrView) = false
+snapshot_source(x::LongSubSeq) = view(copy(x), :)
 
-# Examples
-```
-julia> seq = copy!(ResizableSeq(dna"TAG"), dna"AACGTM")
-6nt DNA Sequence:
-AACGTM
-
-julia> copy!(seq, rna"UUAG")
-4nt DNA Sequence:
-TTAG
-```
-"""
-function Base.copy!(dst::SeqOrView, src::BioSequence)
-    fit_length!(dst, length(src))
-    return copyto!(dst, src)
-end
-
-function fit_length!(dst::FixedSeq, len::Integer)
-    length(dst) == len || throw(DimensionMismatch("fixed destination has length $(length(dst)), expected $len"))
-    return dst
-end
-
-function Base.copyto!(dst::SeqOrView{A}, doff::Integer,
-                      src::SeqOrView{A}, soff::Integer,
-                      N::Integer) where {A <: Alphabet}
-    return _copyto!(dst, doff, src, soff, N)
-end
-
-for A in (TwoBitNucleotideAlphabet, FourBitNucleotideAlphabet)
-    @eval function Base.copyto!(dst::SeqOrView{<:$A}, doff::Integer,
-                                src::SeqOrView{<:$A}, soff::Integer, N::Integer)
-        return _copyto!(dst, doff, src, soff, N)
-    end
-end
-
-function _copyto!(dst::SeqOrView{A}, doff::Integer,
-                  src::SeqOrView, soff::Integer,
-                  N::Integer) where {A <: Alphabet}
-    @boundscheck checkbounds(dst, doff:doff+N-1)
-    @boundscheck checkbounds(src, soff:soff+N-1)
-
-    # This prevents a sequence from destructively overwriting its own data
-    if parent(dst.data) === parent(src.data)
-        # Compare absolute positions even for views starting in different words.
+function try_copy_encoded!(scheme::Copyable, dst::FixedSeq, src::FixedSeq)
+    N = length(dst)
+    if shares_storage(dst, src)
+        # Each RefVector extends to the end of the same allocation. Their
+        # length difference gives the distance between starting words.
+        # Include the offsets within those words to get a distance in symbols.
         delta = (length(src.data) - length(dst.data)) * symbols_per_data_element(dst) +
-            div(offset(dst) - offset(src), bits_per_symbol(dst)) + Int(doff) - Int(soff)
+            div(offset(dst) - offset(src), bits_per_symbol(dst))
         if 0 < delta < N
-            return _copyto!(dst, doff, src[soff:soff+N-1], 1, N)
+            return try_copy_encoded!(scheme, dst, copy(src))
         end
     end
 
-    id = bitindex(dst, doff)
-    is = bitindex(src, soff)
-    rest = N * bits_per_symbol(A())
+    id = firstbitindex(dst)
+    is = firstbitindex(src)
+    rest = N * bits_per_symbol(dst)
     dstdata = dst.data
     srcdata = src.data
 
@@ -105,209 +63,128 @@ function _copyto!(dst::SeqOrView{A}, doff::Integer,
         rest -= k
     end
 
-    return dst
+    return nothing
 end
 
-#########
-const SeqLike = Union{AbstractVector, AbstractString}
-const ASCIILike = Union{String, SubString{String}}
-
-"""
-    copy!(dst::SeqOrView, src)
-
-In-place copy content of sequence-like object `src` to `dst`, resizing a `ResizableSeq` to fit.
-The content of `src` must be able to be encoded to the alphabet of `dst`.
-
-# Examples
-```
-julia> seq = copy!(ResizableSeq(dna"TAG"), "AACGTM")
-6nt DNA Sequence:
-AACGTM
-
-julia> copy!(seq, [0x61, 0x43, 0x54])
-3nt DNA Sequence:
-ACT
-```
-"""
-function Base.copy!(dst::SeqOrView{A}, src::SeqLike) where {A <: Alphabet}
-    return copy!(dst, src, codetype(A()))
-end
-
-function Base.copy!(dst::SeqOrView{<:Alphabet}, src::ASCIILike, C::AsciiAlphabet)
-    return copy!(dst, codeunits(src), C)
-end
-
-function Base.copy!(dst::SeqOrView{<:Alphabet}, src::AbstractVector{UInt8}, ::AsciiAlphabet)
-    fit_length!(dst, length(src))
-    return copyto!(dst, 1, src, 1, length(src))
-end
-
-function Base.copy!(dst::SeqOrView{<:Alphabet}, src::SeqLike, ::AlphabetCode)
-    len = length(src) # calculate only once
-    fit_length!(dst, len)
-    return copyto!(dst, 1, src, 1, len)
-end
-
-
-########
-
-# This is used to effectively scan an array of UInt8 for invalid bytes, when one is detected
-@noinline function throw_encode_error(A::Alphabet, src::AbstractArray{UInt8}, soff::Integer)
-    for i in 1:div(64, bits_per_symbol(A))
-        index = soff + i - 1
-        sym = src[index]
-        if ascii_encode(A, sym) & 0x80 == 0x80
-            # If byte is a printable char, also display it
-            repr_char = if sym in UInt8('\a'):UInt8('\r') || sym in UInt8(' '):UInt8('~')
-                " (char '$(Char(sym))')"
-            else
-                ""
-            end
-            error("Cannot encode byte $(repr(sym))$(repr_char) at index $(index) to $A")
-        end
+# Pack the codes of src[i:i+n-1] in a word. Also return the index of the first
+# element that cannot be encoded, or nothing.
+@inline function encode_chunk(scheme, A, src, i, n)
+    word = zero(UInt64)
+    for k in 0:n-1
+        code = tryrecode_at(scheme, A, src, i + k)
+        isnothing(code) && return word, i + k
+        word |= UInt64(code) << (k * bits_per_symbol(A))
     end
-    @assert false "Expected error in encoding"
+    return word, nothing
 end
 
-@inline function encode_chunk(A::Alphabet, src::AbstractArray{UInt8}, soff::Integer, N::Integer)
-    chunk = zero(UInt64)
-    check = 0x00
-    @inbounds for i in 1:N
-        enc = ascii_encode(A, src[soff+i-1])
-        check |= enc
-        chunk |= UInt64(enc) << (bits_per_symbol(A) * (i-1))
+# Check once per word instead of once per byte so the loop can vectorize.
+@inline function encode_chunk(::AsciiEncode, A, src, i, n)
+    word = zero(UInt64)
+    invalid = 0x00
+    @inbounds for k in 0:n-1
+        code, failed = ascii_code(A, src[i+k])
+        invalid |= failed
+        word |= UInt64(code) << (k * bits_per_symbol(A))
     end
-    check & 0x80 == 0x00 || throw_encode_error(A, src, soff)
-    return chunk
+    return word, iszero(invalid) ? nothing : first_invalid_byte(A, src, i)
 end
 
-# Use this for AsiiAlphabet alphabets only, internal use only, no boundschecks.
-# This is preferential to `copyto!` if none of the sequence's original content
-# needs to be kept, since this is faster.
-function encode_chunks!(dst::SeqOrView{A}, startindex::Integer, src::AbstractVector{UInt8},
-                        soff::Integer, N::Integer) where {A <: Alphabet}
-    chunks, rest = divrem(N, symbols_per_data_element(dst))
-    @inbounds for i in startindex:startindex+chunks-1
-        dst.data[i] = encode_chunk(A(), src, soff, symbols_per_data_element(dst))
-        soff += symbols_per_data_element(dst)
+# Only call this if there is an invalid byte at or after index i.
+@noinline function first_invalid_byte(A, src, i)
+    while iszero(last(ascii_code(A, src[i])))
+        i += 1
     end
-    @inbounds if !iszero(rest)
-        dst.data[startindex+chunks] = encode_chunk(A(), src, soff, rest)
+    return i
+end
+
+@inline function write_partial!(dst, j, word, shift, bits)
+    mask = bitmask(bits) << shift
+    @inbounds dst.data[j] = (dst.data[j] & ~mask) | ((word << shift) & mask)
+end
+
+function try_copy_encoded!(
+    scheme::RecodingScheme, dst::FixedSeq, src::Union{AbstractVector, BioSequence}
+)::Union{Nothing, Int}
+    b = bits_per_symbol(dst)
+    n = length(dst)
+    i = firstindex(src)
+    j = 1
+    if !iszero(offset(dst)) && n > 0
+        head = min(n, div(64 - offset(dst), b))
+        word, bad = encode_chunk(scheme, Alphabet(dst), src, i, head)
+        isnothing(bad) || return bad
+        write_partial!(dst, j, word, offset(dst), head*b)
+        i += head
+        j += 1
+        n -= head
     end
-    return dst
+    return write_remainder!(scheme, dst, j, src, i, n)
 end
 
-#########
-
-# Two-argument method
-"""
-    copyto!(dst::LongSequence, src)
-
-Equivalent to `copyto!(dst, 1, src, 1, length(src))`.
-"""
-function Base.copyto!(dst::SeqOrView{A}, src::SeqLike) where {A <: Alphabet}
-    return copyto!(dst, src, codetype(A()))
-end
-
-# Specialized method to avoid O(N) length call for string-like src
-function Base.copyto!(dst::SeqOrView{<:Alphabet}, src::ASCIILike, C::AsciiAlphabet)
-    return copyto!(dst, 1, codeunits(src), 1, ncodeunits(src), C)
-end
-
-function Base.copyto!(dst::SeqOrView{<:Alphabet}, src::SeqLike, C::AlphabetCode)
-    return copyto!(dst, 1, src, 1, length(src), C)
-end
-
-"""
-    copyto!(dst::LongSequence, doff, src, soff, N)
-
-Encode `N` elements in place from `src`, starting at `soff`, to `dst`, starting at `doff`.
-The length of `dst` must be greater than or equal to `N + doff - 1`.
-The `N` elements of `dst` starting at `doff` are overwritten; the other elements
-are left untouched. The content of `src` must be able to be encoded to
-the alphabet of `dst`.
-
-# Examples
-```
-julia> seq = copyto!(dna"AACGTM", 1, "TAG", 1, 3)
-6nt DNA Sequence:
-TAGGTM
-
-julia> copyto!(seq, 2, rna"UUUU", 1, 4)
-6nt DNA Sequence:
-TTTTTM
-```
-"""
-# Dispatch to codetype
-function Base.copyto!(dst::SeqOrView{A}, doff::Integer,
-                        src::SeqLike, soff::Integer, N::Integer) where {A <: Alphabet}
-    return copyto!(dst, doff, src, soff, N, codetype(A()))
-end
-
-# For ASCII seq and src, convert to byte vector and dispatch using that
-function Base.copyto!(dst::SeqOrView{A}, doff::Integer,
-                      src::ASCIILike, soff::Integer,
-                      N::Integer, C::AsciiAlphabet) where {A <: Alphabet}
-    return Base.copyto!(dst, doff, codeunits(src), soff, N, C)
-end
-
-@noinline function throw_enc_indexerr(N::Integer, len::Integer, soff::Integer)
-    throw(ArgumentError("source of length $len does not contain $N elements from $soff"))
-end
-
-# Generic method for copyto!, i.e. NOT ASCII input
-function Base.copyto!(dst::SeqOrView{A}, doff::Integer,
-                      src::SeqLike, soff::Integer,
-                      len::Integer, ::AlphabetCode) where {A <: Alphabet}
-    if soff != 1 && isa(src, AbstractString) && !isascii(src)
-        throw(ArgumentError("source offset ≠ 1 is not supported for non-ASCII string"))
+# Write src[i:i+n-1] to dst, starting at the first bit of word j.
+function write_remainder!(scheme, dst, j, src, i, n)
+    width = symbols_per_data_element(dst)
+    words, tail = divrem(n, width)
+    for _ in 1:words
+        word, bad = encode_chunk(scheme, Alphabet(dst), src, i, width)
+        isnothing(bad) || return bad
+        @inbounds dst.data[j] = word
+        i += width
+        j += 1
     end
-
-    checkbounds(dst, doff:doff+len-1)
-    length(src) < soff + len - 1 && throw_enc_indexerr(len, length(src), soff)
-
-    n = 0
-    i = soff
-    @inbounds while n < len
-        n += 1
-        dst[doff + n - 1] = src[i]
-        i = nextind(src, i)
+    if tail > 0
+        word, bad = encode_chunk(scheme, Alphabet(dst), src, i, tail)
+        isnothing(bad) || return bad
+        write_partial!(dst, j, word, 0, tail*bits_per_symbol(dst))
     end
-    return dst
+    return nothing
 end
 
-# Special method possible for ASCII alphabet and UInt8 array
-function Base.copyto!(dst::SeqOrView{A}, doff::Integer, src::AbstractVector{UInt8},
-                      soff::Integer, N::Integer, ::AsciiAlphabet) where {A<:Alphabet}
-    checkbounds(dst, doff:doff+N-1)
-    length(src) < soff + N - 1 && throw_enc_indexerr(N, length(src), soff)
-    bitind = bitindex(dst, doff)
-    remaining = N
-
-    # Fill in first chunk. Since it may be only partially filled from both ends,
-    # bit-tricks are harder and we do it the old-fashined way.
-    # Maybe this can be optimized but eeehhh...
-    @inbounds while (!iszero(offset(bitind)) & !iszero(remaining))
-        dst[doff] = eltype(dst)(reinterpret(Char, (src[soff] % UInt32) << 24))
-        doff += 1
-        soff += 1
-        remaining -= 1
-        bitind += bits_per_symbol(A())
+function write_remainder!(scheme::Union{TwoToFour, FourToTwo}, dst, j, src::FixedSeq, i, n)
+    iszero(n) && return nothing
+    rest = i == 1 ? src : view(src, i:length(src))
+    if scheme isa FourToTwo && count(iscertain, rest) != n
+        return findfirst(!iscertain, rest)::Int + i - 1
     end
+    write_chunks!(scheme, dst, j, rest)
+    return nothing
+end
 
-    # Fill in middle
-    n = remaining - rem(remaining, symbols_per_data_element(dst))
-    encode_chunks!(dst, index(bitind), src, soff, n)
-    remaining -= n
-    soff += n
-    bitind += n * bits_per_symbol(A())
-
-    # Fill in last chunk
-    @inbounds if !iszero(remaining)
-        chunk = encode_chunk(A(), src, soff, remaining)
-        before = dst.data[index(bitind)] & (typemax(UInt) << (remaining * bits_per_symbol(A())))
-        dst.data[index(bitind)] = chunk | before
+function write_chunks!(::TwoToFour, dst, j, src)
+    it, (word, bits) = iter_chunks(src)
+    A = Alphabet(src)
+    state = first_state(it)
+    @inbounds for _ in 1:length(it)
+        a, b, state = next_word_pair(A, it, state)
+        dst.data[j] = a
+        dst.data[j+1] = b
+        j += 2
     end
+    a, b = last_word_pair(A, it, state, word, bits)
+    if bits >= 32
+        @inbounds dst.data[j] = a
+        j += 1
+        a = b
+        bits -= 32
+    end
+    iszero(bits) || write_partial!(dst, j, a, 0, 2bits)
+    return nothing
+end
 
-    return dst
+@inline compress_pair(a, b) = UInt64(four_to_two_bits(a)) | (UInt64(four_to_two_bits(b)) << 32)
+
+function write_chunks!(::FourToTwo, dst, j, src)
+    it, (word, bits) = iter_chunks(src)
+    A = Alphabet(src)
+    state = first_state(it)
+    @inbounds for _ in 1:div(length(it), 2)
+        a, b, state = next_word_pair(A, it, state)
+        dst.data[j] = compress_pair(a, b)
+        j += 1
+    end
+    a, b = last_word_pair(A, it, state, word, bits)
+    tail = div(bits, 2) + 32 * isodd(length(it))
+    iszero(tail) || write_partial!(dst, j, compress_pair(a, b), 0, tail)
+    return nothing
 end

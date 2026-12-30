@@ -69,7 +69,11 @@ function has_interface(
         eachindex(seq) === Base.OneTo(length(seq)) || return false
         E = encoded_data_eltype(T)
         e = extract_encoded_element(seq, 1)
-        e isa E || return false
+        for i in eachindex(seq)
+            code = extract_encoded_element(seq, i)
+            code isa E || return false
+            code == encode(Alphabet(seq), syms[i]) || return false
+        end
         (!compat || E == UInt) || return false
         copy(seq) isa typeof(seq) || return false
         if mutable
@@ -108,8 +112,23 @@ function Base.similar(seq::BioSequence, len::Integer=length(seq))
     return typeof(seq)(undef, len)
 end
 
+@noinline function throw_length_mismatch(actual::Int, expected::Integer)
+    throw(DimensionMismatch("destination has length $actual, expected $expected"))
+end
+
+# Give an output sequence the length of its new content. A sequence type has a
+# fixed length if it does not implement resize!.
+function fit_length!(seq::BioSequence, len::Integer)
+    length(seq) == len && return seq
+    applicable(resize!, seq, len) || throw_length_mismatch(length(seq), len)
+    return resize!(seq, len)
+end
+
 # Fast path for collection types that can be iterated twice.
 function join!(seq::BioSequence, it::Union{AbstractArray, AbstractSet, Tuple})
+    if any(x -> shares_storage(seq, x), it)
+        it = [shares_storage(seq, x) ? snapshot_source(x) : x for x in it]
+    end
     len = sum(joinlen, it, init=0)
     fit_length!(seq, len)
     _join!(seq, it, len)
@@ -142,7 +161,7 @@ function _join!(seq::BioSequence, it, target_len::Int)
         if i isa BioSymbol
             seq[len + 1] = i
         else
-            copyto!(seq, len + 1, i, 1, pluslen)
+            copyto!(region(seq, len+1:len+pluslen), i)
         end
         len += pluslen
     end
@@ -189,8 +208,7 @@ end
     encoded_data_eltype(::Type{<:BioSequence})
 
 Returns the element type of the encoded data of the `BioSequence`.
-This is the return type of `extract_encoded_element`, i.e. the data
-type that stores the biological symbols in the biosequence.
+This is the scalar return type of `extract_encoded_element`. Storage words may have a different type.
 
 See also: [`BioSequence`](@ref)
 """
@@ -199,9 +217,9 @@ function encoded_data_eltype end
 """
     extract_encoded_element(::BioSequence{A}, i::Integer)
 
-Returns the encoded element at position `i`. This data can be
-decoded using `decode(A(), data)` to yield the element type of
-the biosequence.
+For valid symbols, `extract_encoded_element(s, i) == encode(Alphabet(s), s[i])`.
+Use `UInt` for interoperable scalar codes. The sequence controls packing,
+word size, order and alignment.
 
 See also: [`BioSequence`](@ref)
 """
@@ -247,4 +265,6 @@ include("predicates.jl")
 include("find.jl")
 include("printing.jl")
 include("transformations.jl")
+include("recoding.jl")
+include("region.jl")
 include("copying.jl")

@@ -82,9 +82,9 @@ end
     end
 
     # Construct from abstract vector
-    LongDNA{4}(0x61:0x64) == LongDNA{4}("ABCD")
-    LongDNA{4}(0x61:0x64, 3:4) == LongDNA{4}("CD")
-    LongRNA{2}(0x61:0x61) == LongRNA{2}("A")
+    @test_throws ArgumentError LongDNA{4}(0x61:0x64)
+    @test_throws ArgumentError LongDNA{4}(view(0x61:0x64, 3:4))
+    @test_throws ArgumentError LongRNA{2}(0x61:0x61)
     LongDNA{4}(Test.GenericString("AGCTMYWK")) == LongDNA{4}("AGCTMYWK")
     LongAA(Test.GenericString("KMSPIYT")) == LongAA("KMSPIYT")
 
@@ -109,7 +109,7 @@ end
 
     probs = [0.25, 0.25, 0.25, 0.25]
     for len in [0, 1, 10, 100]
-        for f in [identity, Vector{Char}, Vector{UInt8}]
+        for f in [identity, Vector{Char}]
             test_copyto!(LongSequence{DNAAlphabet{2}}(undef, len), 1, f(random_dna(len, probs)), 1, len)
             test_copyto!(LongSequence{RNAAlphabet{2}}(undef, len), 1, f(random_rna(len, probs)), 1, len)
             test_copyto!(LongSequence{DNAAlphabet{4}}(undef, len), 1, f(random_dna(len)), 1, len)
@@ -119,7 +119,7 @@ end
     end
 
     for len in [10, 32, 100]
-        for f in [identity, Vector{Char}, Vector{UInt8}]
+        for f in [identity, Vector{Char}]
             test_copyto!(LongSequence{DNAAlphabet{2}}(undef, len+7), 5, f(random_dna(len+11, probs)), 3, len)
             test_copyto!(LongSequence{RNAAlphabet{2}}(undef, len+7), 5, f(random_rna(len+11, probs)), 3, len)
             test_copyto!(LongSequence{DNAAlphabet{4}}(undef, len+7), 5, f(random_dna(len+11)), 3, len)

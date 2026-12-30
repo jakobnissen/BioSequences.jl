@@ -10,6 +10,23 @@ end
 Here we will showcase the various ways you can construct the sequence types in
 BioSequences.
 
+## Reading byte buffers
+
+Julia 1.14 exports `StringView` from Base. Use `LongDNA{4}(StringView(bytes))`
+or `copyto!(dst, StringView(bytes))` to read UTF-8 bytes without copying the
+input buffer.
+Character vectors and biological symbol vectors remain supported.
+
+For `copyto!(dst, doff, s, soff, n)`, supply a valid string index for `soff`
+and a character count for `n`. For example, `copyto!(dst, 1, "πAC", 3, 2)`
+copies `AC`. Encoding errors report the index in the supplied source.
+For character vectors and generic iterables, conversion to the symbol type
+can fail before encoding. For example, `LongDNA{2}(['!'])` raises
+`InexactError` when converting `'!'` to DNA. `'N'` is a valid
+DNA symbol, so `LongDNA{2}(['N'])` reaches the encoder and raises `EncodeError`.
+The ASCII string path encodes bytes directly and reports invalid bytes with
+`EncodeError`. Either failure can leave the destination partially written.
+
 ## Constructing sequences
 
 ### From strings
@@ -69,6 +86,16 @@ julia> LongSequence{DNAAlphabet{2}}([DNA_T, DNA_T, DNA_A, DNA_G, DNA_C])
 TTAGC
 
 ```
+
+### From iterators
+
+`LongSequence` and `ResizableSeq` can consume a generator or other iterator
+with a known length in one pass. For example, `LongDNA{4}(c for c in "ACGT")`
+constructs the same sequence as `LongDNA{4}("ACGT")`.
+
+If the iterator yields fewer or more elements than its reported length,
+construction throws `DimensionMismatch`. To detect excess input, the
+constructor reads one extra element without encoding it.
 
 ### Constructing sequences from other sequences
 
@@ -188,7 +215,7 @@ CTTA
 
 ## Loose parsing
 As of version 3.2.0, BioSequences.jl provides the [`bioseq`](@ref) function, which can be used to build a `LongSequence`
-from a string (or an `AbstractVector{UInt8}`) without knowing the correct `Alphabet`.
+from a string without knowing the correct `Alphabet`.
 
 ```jldoctest
 julia> bioseq("ATGTGCTGA")
@@ -203,7 +230,7 @@ If the input cannot be encoded by any of the built-in alphabets, an error is thr
 
 ```jldoctest
 julia> bioseq("0!(CC!;#&&%")
-ERROR: cannot encode 0x30 (Char '0') in AminoAcidAlphabet
+ERROR: cannot encode '0' in AminoAcidAlphabet
 [...]
 ```
 

@@ -20,19 +20,13 @@
     # Construct from other sequences
     seq = LongAA("AGCTVMN")
     @test LongSequence(seq) == LongAA("AGCTVMN")
-    @test LongSequence(seq, 2:5) == LongAA("GCTV")
+    @test LongSequence(view(seq, 2:5)) == LongAA("GCTV")
     @test LongSequence(SimpleSeq("AUCGU")) isa LongRNA{2}
     @test LongSequence(SimpleSeq("AUCGU")) == LongRNA{2}("AUCGU")
     LongDNA{4}(LongRNA{4}("AUCGUA")) == LongDNA{4}("ATCGTA")
 
-    # Displays a nice error when constructed from strings substrings
-    # and bytearrays on encoding error
-    @static if VERSION >= v"1.8"
-        malformed = "ACWpNS"
-        @test_throws "Cannot encode byte $(repr(UInt8('p'))) (char 'p') at index 4 to BioSequences.DNAAlphabet{4}" LongDNA{4}(malformed)
-        malformed = "AGCUGUAGUCGGUAUAUAGGCGCGCUCGAUGAUGAUGCGUGCUGCUATDNANCUG"
-        @test_throws "Cannot encode byte $(repr(UInt8('T'))) (char 'T') at index $(length(malformed) - 7) to BioSequences.RNAAlphabet{2}" LongRNA{2}(malformed)
-    end
+    @test_throws BioSequences.EncodeError LongDNA{4}("ACWpNS")
+    @test_throws BioSequences.EncodeError LongRNA{2}("AGCUGUAGUCGGUAUAUAGGCGCGCUCGAUGAUGAUGCGUGCUGCUATDNANCUG")
 end
 
 @testset "Copy sequence" begin
@@ -134,7 +128,7 @@ end
     rna2 = ResizableSeq{RNAAlphabet{2}}(undef, 6)
     rna4 = ResizableSeq{RNAAlphabet{4}}(undef, 6)
     aa = ResizableSeq{AminoAcidAlphabet}(undef, 6)
-    for dtype in [Vector{UInt8}, Vector{Char}, String, Test.GenericString]
+    for dtype in [Vector{Char}, String, Test.GenericString]
         for len in [0, 1, 5, 16, 32, 100]
             test_copy!(dna2, dtype(random_dna(len, probs)))
             test_copy!(dna4, dtype(random_dna(len)))
@@ -175,7 +169,7 @@ end
     rna2 = LongRNA{2}(undef, 50)
     rna4 = LongRNA{4}(undef, 50)
     aa = LongAA(undef, 50)
-    for dtype in [Vector{UInt8}, Vector{Char}, String, Test.GenericString]
+    for dtype in [Vector{Char}, String, Test.GenericString]
         for len in [0, 1, 10, 16, 32, 5]
             test_twoarg_copyto!(dna2, dtype(random_dna(len, probs)))
             test_twoarg_copyto!(dna4, dtype(random_dna(len)))
@@ -197,7 +191,7 @@ end
         end
     end
 
-    for dtype in [Vector{UInt8}, Vector{Char}, String, Test.GenericString]
+    for dtype in [Vector{Char}, String, Test.GenericString]
         test_fivearg_copyto!(dna2, dtype(random_dna(60, probs)))
         test_fivearg_copyto!(dna4, dtype(random_dna(60)))
         test_fivearg_copyto!(rna2, dtype(random_rna(60, probs)))
@@ -437,10 +431,10 @@ end
 
     #### Now add AsciiAlphabet capacity
     BioSequences.codetype(::ReducedAAAlphabet) = BioSequences.AsciiAlphabet()
-    function BioSequences.ascii_encode(::ReducedAAAlphabet, x::UInt8)
+    function BioSequences.tryencode_ascii(::ReducedAAAlphabet, x::UInt8)
         for sym in symbols(ReducedAAAlphabet())
             if UInt8(Char(sym)) == x
-                return UInt8(encode(ReducedAAAlphabet(), sym))
+                return encode(ReducedAAAlphabet(), sym)
             end
         end
     end

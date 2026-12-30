@@ -103,3 +103,21 @@ end
     @test join!(s, (dna"C", dna"GT")) == dna"CGT"
     @test_throws DimensionMismatch join!(dna"AA", (dna"CCC",))
 end
+
+@testset "Amortized growth" begin
+    # Count allocations while growing at the end, the front or both in turn.
+    for grow in (i -> true, i -> false, isodd)
+        r = ResizableSeq(aa"")
+        allocations = 0
+        for i in 1:20_000
+            old = parent(r.data)
+            grow(i) ? push!(r, AA_K) : pushfirst!(r, AA_W)
+            allocations += parent(r.data) !== old
+        end
+        @test allocations < 100
+        @test count(==(AA_K), r) == count(grow, 1:20_000)
+        @test length(parent(r.data)) < 1.5 * 20_000 / 8
+        resize!(r, length(r), true)
+        @test length(parent(r.data)) == 20_000 / 8
+    end
+end

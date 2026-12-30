@@ -223,8 +223,8 @@ end # simple constructors
     Base.length(A::MyAlphabet) = 6
     BioSequences.symbols(A::MyAlphabet) = (DNA_A, DNA_C, DNA_G, DNA_T, RNA_U, DNA_N)
     BioSequences.BitsPerSymbol(A::MyAlphabet) = BioSequences.BitsPerSymbol{8}()
-    BioSequences.encode(A::MyAlphabet, x::DNA) = reinterpret(UInt8, x)
-    BioSequences.encode(A::MyAlphabet, x::RNA) = reinterpret(UInt8, x) | 0x10
+    BioSequences.tryencode(A::MyAlphabet, x::DNA) = reinterpret(UInt8, x)
+    BioSequences.tryencode(A::MyAlphabet, x::RNA) = reinterpret(UInt8, x) | 0x10
     Base.eltype(A::MyAlphabet) = NucleicAcid
 
     function BioSequences.decode(A::MyAlphabet, x::UInt64)

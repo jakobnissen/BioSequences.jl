@@ -155,7 +155,7 @@
                 (2, dna"ATGTCGA"),
                 (15, rna"AUGUCGUAGUAACCAACA"),
                 (16, dna"ATGTCGTGATGATGTAGTGTCGTA"),
-                (18, b"ATGCTGTGATGATGTCC"),
+                (18, StringView(b"ATGCTGTGATGATGTCC")),
                 (length(seq), dna"TAGCGGAGA"),
                 (length(seq) + 1, "AGCGGGAGA"),
             ]

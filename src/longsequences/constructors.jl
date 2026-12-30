@@ -26,132 +26,56 @@ function ResizableSeq{A}(::UndefInitializer, len::Integer) where {A <: Alphabet}
     return new_resizableseq(A, RefVector{UInt64}(undef, seq_data_len(A, Int(len))), packed)
 end
 
-# Generic constructor
-function (::Type{T})(it) where {A, T <: OwnedSeq{A}}
-    len = length(it)
-    seq = T(undef, len)
-    data = seq.data
-    bits = zero(UInt)
-    bitind = bitindex(BitsPerSymbol(A()), UInt64, 1)
-    @inbounds for x in it
-        xT = convert(eltype(A), x)
-        enc = encode(A(), xT)
-        bits |= enc << offset(bitind)
-        if iszero(offset(nextposition(bitind)))
-            data[index(bitind)] = bits
-            bits = zero(UInt64)
+@noinline throw_iterator_length_mismatch() =
+    throw(DimensionMismatch("iterator yielded a different number of elements than its length"))
+
+# Other iterables with a known length. They may not be indexable, and can only
+# be read once, so encode each symbol as it arrives.
+function (::Type{T})(it) where {T <: OwnedSeq}
+    n = Int(length(it))
+    dst = T(undef, n)
+    A = Alphabet(T)
+    word = zero(UInt64)
+    shift = 0
+    j = 1
+    next = iterate(it)
+    for i in 1:n
+        isnothing(next) && throw_iterator_length_mismatch()
+        x, state = next
+        code = tryrecode_symbol(A, x)
+        isnothing(code) && throw(EncodeError(A, x, i))
+        word |= UInt64(code) << (shift & 63)
+        shift += bits_per_symbol(A)
+        if shift == 64
+            @inbounds dst.data[j] = word
+            word = zero(UInt64)
+            shift = 0
+            j += 1
         end
-        bitind = nextposition(bitind)
+        next = iterate(it, state)
     end
-    iszero(offset(bitind)) || (data[index(bitind)] = bits)
-    return seq
+    iszero(shift) || @inbounds dst.data[j] = word
+    isnothing(next) || throw_iterator_length_mismatch()
+    return dst
 end
 
 Base.empty(::Type{T}) where {T <: OwnedSeq} = T(undef, 0)
 (::Type{T})() where {T <: OwnedSeq} = empty(T)
 
-# Constructors from other sequences
-# TODO: Remove this method, since the user can just slice
-LongSequence(s::LongSequence, xs::AbstractUnitRange{<:Integer}) = s[xs]
-
-function LongSequence(seq::BioSequence{A}) where {A <: Alphabet}
-    return LongSequence{A}(seq)
-end
-
+LongSequence(seq::BioSequence{A}) where A = LongSequence{A}(seq)
 ResizableSeq(seq::BioSequence{A}) where A = ResizableSeq{A}(seq)
 
-function (::Type{T})(seq::SeqOrView{A}) where {A, T <: OwnedSeq{A}}
-    return copyto!(T(undef, length(seq)), seq)
-end
-
-for A in (TwoBitNucleotideAlphabet, FourBitNucleotideAlphabet)
-    @eval function (::Type{T})(seq::SeqOrView{<:$A}) where {T <: OwnedSeq{<:$A}}
-        return copyto!(T(undef, length(seq)), seq)
-    end
-end
-
-function (::Type{T})(seq::SeqOrView{<:TwoBitNucleotideAlphabet}) where
-         {T<:OwnedSeq{<:FourBitNucleotideAlphabet}}
-    res = T(undef, length(seq))
-    v = res.data
-    (it, (ch, rm)) = iter_chunks(seq)
-    i = 1
-    for chunk in it
-        @inbounds v[i] = two_to_four_bits(chunk % UInt32)
-        @inbounds v[i + 1] = two_to_four_bits((chunk >> 32) % UInt32)
-        i += 2
-    end
-    mask = UInt64(1) << (rm & 63) - 1
-    ch &= mask
-    rm = Int(rm)
-    while rm > 0
-        @inbounds v[i] = two_to_four_bits(ch % UInt32)
-        ch >>= 32
-        rm -= 32
-        i += 1
-    end
-    res
-end
-
-function (::Type{T})(seq::SeqOrView{<:FourBitNucleotideAlphabet}) where
-         {T<:OwnedSeq{<:TwoBitNucleotideAlphabet}}
-    # Throw an error if the sequence contains gaps or ambiguous nucleotides.
-    if count(iscertain, seq) != length(seq)
-        throw(EncodeError(Alphabet(T), first(Iterators.filter(!iscertain, seq))))
-    end
-    res = T(undef, length(seq))
-    v = res.data
-    (it, (ch, rm)) = iter_chunks(seq)
-    i = 1
-    new_chunk = zero(UInt)
-    shift = 0
-    for chunk in it
-        new_chunk |= (four_to_two_bits(chunk) % UInt64) << (shift & 63)
-        shift ⊻= 32
-        if iszero(shift)
-            @inbounds v[i] = new_chunk
-            new_chunk ⊻= new_chunk
-            i += 1
-        end
-    end
-    if !iszero(rm) || !iszero(shift)
-        mask = UInt64(1) << (rm & 63) - 1
-        new_chunk |= (four_to_two_bits(ch & mask) % UInt64) << (shift & 63)
-        @inbounds v[i] = new_chunk
-    end
-    res
-end
-
-# Constructors from strings
-function (::Type{T})(s::Union{String, SubString{String}}) where {A, T <: OwnedSeq{A}}
-    return T(s, codetype(A()))
-end
-
-# Generic method for String/Substring.
-function (::Type{T})(s::Union{String, SubString{String}}, ::AlphabetCode) where {A, T <: OwnedSeq{A}}
-    len = length(s)
-    seq = T(undef, len)
-    return copyto!(seq, 1, s, 1, len)
-end
-
-function (::Type{T})(s::Union{String, SubString{String}}, ::AsciiAlphabet) where {A, T <: OwnedSeq{A}}
-    seq = T(undef, ncodeunits(s))
-    return encode_chunks!(seq, 1, codeunits(s), 1, ncodeunits(s))
-end
-
-function (::Type{T})(
-    src::Union{AbstractString,AbstractVector{UInt8}},
-    part::AbstractUnitRange{<:Integer}=1:length(src)
-) where {A, T <: OwnedSeq{A}}
-    len = length(part)
-    seq = T(undef, len)
-    return copyto!(seq, 1, src, first(part), len)
+function (::Type{T})(src::RecodingSource) where {A, T <: OwnedSeq{A}}
+    scheme, input = prepare_source(A(), src)
+    dst = T(undef, length(input))
+    copy_encoded!(scheme, normalize_resizable_seq(dst), input)
+    return dst
 end
 
 Base.parse(::Type{T}, seq::AbstractString) where {T <: OwnedSeq} = T(seq)
 
 """
-    bioseq(s::Union{AbstractString, AbstractVector{UInt8}}) -> LongSequence
+    bioseq(s::AbstractString) -> LongSequence
 
 Parse `s` into a `LongSequence` with an appropriate `Alphabet`, or throw an exception
 if no alphabet matches.
@@ -173,13 +97,12 @@ julia> bioseq("UAUGCUGUAGG")
 UAUGCUGUAGG
 
 julia> bioseq("PKMW#3>>0;kL")
-ERROR: cannot encode 0x23 (Char '#') in AminoAcidAlphabet
+ERROR: cannot encode '#' in AminoAcidAlphabet
 [...]
 ```
 """
-function bioseq(s::AbstractVector{UInt8})
+function bioseq(s::AbstractString)
     A = guess_alphabet(s)
     A isa Integer && throw(EncodeError(AminoAcidAlphabet(), s[A]))
     LongSequence{typeof(A)}(s)
 end
-bioseq(s::AbstractString) = bioseq(codeunits(s))

@@ -1,10 +1,7 @@
-trunc_seq(x::LongSequence{A}, len::Int) where A = new_longsequence(A, x.data, len)
-trunc_seq(x::OffsetSeq, len::Int) = view(x, 1:len)
-
 @inline function counter_2seq(tail::Function, body::Function, a::SeqOrView, b::SeqOrView)
     # TODO: Remove these first lines at the API change
-    minlength = min(length(a), length(b))
-    (a, b) = (trunc_seq(a, minlength), trunc_seq(b, minlength))
+    prefix = Base.OneTo(min(length(a), length(b)))
+    a, b = region(a, prefix), region(b, prefix)
     (it, (ch1, ch2, rm)) = @inline iter_chunks(a, b)
     y = @inline tail(ch1, ch2, rm)
     for (a, b) in it
