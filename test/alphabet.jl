@@ -281,7 +281,6 @@ BioSequences.decode(a::SparseDNA, x::UInt) = symbols(a)[x + 1]
         @test_throws ArgumentError LongSubSeq{DNAAlphabet{N}}(seq)
         @test_throws ArgumentError LongSubSeq{SparseDNA{N}}(dna"TA")
         @test !applicable(translate, T(dna"TAA"))
-        @test !applicable(majorityvote, [seq])
         for s in (seq, view(seq, :), ResizableSeq(seq))
             @test hasambiguity(s)
             @test findfirst(isambiguous, s) == 2

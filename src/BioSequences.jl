@@ -194,10 +194,11 @@ export
     PWM,
     PWMSearchQuery,
     maxscore,
-    scoreat,
-    seqmatrix,
-    majorityvote
+    scoreat
 
+public encode, tryencode, decode, BitsPerSymbol, EncodeError
+public encoded_data_eltype, extract_encoded_element, encoded_setindex!
+public AlphabetCode, AsciiAlphabet, UnicodeAlphabet, codetype, tryencode_ascii
 public standard_genetic_code
 public INCOMPLETE_CODON, GAP_IN_CODON, AMBIGUOUS_TRANSLATION
 

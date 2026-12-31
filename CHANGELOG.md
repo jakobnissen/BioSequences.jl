@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
   `nothing` for symbols not in the alphabet, instead of `BioSequences.encode`.
 * Custom ASCII alphabets now implement `BioSequences.tryencode_ascii` and
   return a `UInt` code or `nothing` for each byte.
+* The interface for custom types is now public: `BioSequences.encode`, `tryencode`,
+  `decode`, `BitsPerSymbol`, `EncodeError`, `encoded_data_eltype`,
+  `extract_encoded_element` and `encoded_setindex!`.
+* The API for ASCII alphabets is now public: `BioSequences.AsciiAlphabet`,
+  `UnicodeAlphabet`, `AlphabetCode`, `codetype` and `tryencode_ascii`.
 * Remove `BioSequences.has_interface`. The requirements for custom types are described
   in the docstrings of `Alphabet` and `BioSequence`.
 * Custom `BioSequence` types must define `==` and `isless` to support comparison.
@@ -34,6 +39,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 * `LongSequence` now has fixed length. Wrap existing sequences in
   `ResizableSeq(seq)` for length-changing operations, including `filter!`
   and `ungap!`. Use `pushfirst!`, `popfirst!` and `prepend!` for front edits.
+* Remove `seqmatrix`. Use `stack(seqs)` instead of `seqmatrix(seqs, :seq)`, and
+  `stack(seqs; dims=1)` instead of `seqmatrix(seqs, :site)`.
+* Remove `majorityvote`. It has no direct replacement.
 * Require Julia 1.14 or later.
 
 ## [3.5.0]

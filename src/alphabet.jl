@@ -41,7 +41,8 @@ the encoded representation `E` must be of type `UInt`, and you must also impleme
 
 ### Optional methods
 * `BitsPerSymbol` for compatibility with existing `BioSequence`s
-* `AsciiAlphabet` for increased printing/writing efficiency
+* `codetype(::A)`, returning `AsciiAlphabet()`, for faster reading and writing of strings.
+  See [`BioSequences.AsciiAlphabet`](@ref).
 """
 abstract type Alphabet end
 
@@ -70,7 +71,6 @@ iscomplete(A::Alphabet) = length(symbols(A)) == 1 << bits_per_symbol(A)
 """
     encode(::Alphabet, s::BioSymbol)
 
-Internal function; do not use it in user code.
 Encode the `BioSymbol` `s` to an internal representation using an [`Alphabet`](@ref).
 This encoding is checked to enforce valid data elements.
 If `s` cannot be encoded to the given alphabet, throw an `EncodeError`.
@@ -275,9 +275,13 @@ end
     return decode(AminoAcidAlphabet(), UInt(x))
 end
 
-# AsciiAlphabet trait - add to user defined type to use speedups.
-# Must define methods codetype, BioSymbols.stringbyte, tryencode_ascii
-"Abstract trait for ASCII/Unicode dispatch. See `AsciiAlphabet`"
+"""
+    AlphabetCode
+
+Abstract type of the traits returned by [`BioSequences.codetype`](@ref).
+The subtypes are [`BioSequences.AsciiAlphabet`](@ref) and
+[`BioSequences.UnicodeAlphabet`](@ref).
+"""
 abstract type AlphabetCode end
 
 """
@@ -286,13 +290,34 @@ abstract type AlphabetCode end
 Trait for an alphabet that uses ASCII characters as its string representation.
 Define `codetype(A) = AsciiAlphabet()` for a user-defined `Alphabet` `A` to gain speed.
 Methods needed: `BioSymbols.stringbyte(::eltype(A))` and `tryencode_ascii(A, ::UInt8)`.
+
+See also: [`BioSequences.codetype`](@ref), [`BioSequences.tryencode_ascii`](@ref)
 """
 struct AsciiAlphabet <: AlphabetCode end
 
-"Trait for alphabet using Unicode. See `AsciiAlphabet`"
+"""
+    UnicodeAlphabet
+
+Trait for an alphabet whose string representation may contain any Unicode character.
+This is the default for user-defined alphabets, and needs no further methods.
+
+See also: [`BioSequences.AsciiAlphabet`](@ref)
+"""
 struct UnicodeAlphabet <: AlphabetCode end
 
 const KNOWN_ALPHABETS = Union{StandardNucleotideAlphabet, AminoAcidAlphabet}
+
+"""
+    codetype(::Alphabet)::AlphabetCode
+
+Return the trait that determines how sequences of the alphabet are read from and
+written to strings. Defaults to `UnicodeAlphabet()`. Alphabets whose symbols are all
+represented by ASCII characters can return `AsciiAlphabet()` to gain speed.
+
+See also: [`BioSequences.AsciiAlphabet`](@ref), [`BioSequences.UnicodeAlphabet`](@ref)
+"""
+function codetype end
+
 codetype(::KNOWN_ALPHABETS) = AsciiAlphabet()
 codetype(::Alphabet) = UnicodeAlphabet()
 

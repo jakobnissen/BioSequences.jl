@@ -96,9 +96,6 @@ end
     rand!(v)
     @test all(iscertain, v)
     @test s[1] == s[end] == DNA_N
-    @test seqmatrix([v], :seq)[:, 1] == collect(v)
-    @test majorityvote([v, v]) == v
-    @test majorityvote([s, s]) isa typeof(s)
     @test copy!(s, dna"AA") === s
     @test join!(s, (dna"C", dna"GT")) == dna"CGT"
     @test_throws DimensionMismatch join!(dna"AA", (dna"CCC",))

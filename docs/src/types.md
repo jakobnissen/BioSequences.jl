@@ -56,7 +56,16 @@ of `T<:BioSequence{A<:Alphabet}` will get.
 
 ```@docs
 BioSequences.Alphabet
+BioSequences.tryencode
+BioSequences.encode
+BioSequences.decode
+BioSequences.BitsPerSymbol
+BioSequences.EncodeError
+BioSequences.AlphabetCode
 BioSequences.AsciiAlphabet
+BioSequences.UnicodeAlphabet
+BioSequences.codetype
+BioSequences.tryencode_ascii
 ```
 
 # Concrete types
