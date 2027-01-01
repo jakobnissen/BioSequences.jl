@@ -31,11 +31,13 @@ NucSeq
 AASeq
 ```
 
-Let's have a closer look at some of the methods that a subtype of `BioSequence`
-must implement. Check out the Julia Base library docs for `length`, `copy`, and `resize!`.
+The docstring of `BioSequence` lists the full interface. Let's have a closer look at
+some of the methods that a subtype must implement. Check out the Julia Base library docs for `length`, `copy`, and `resize!`.
 
 ```@docs
 encoded_data_eltype
+BioSequences.owning_type
+BioSequences.isresizable
 extract_encoded_element
 encoded_setindex!
 ```

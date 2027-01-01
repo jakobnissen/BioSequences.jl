@@ -22,23 +22,51 @@ and the alphabet `A` determine how to extract the internal encoded data.
 The alphabet decides how to decode the data to the element type of the biosequence.
 Hence, the element type and container type of a `BioSequence` are separated.
 
-Subtypes `T` of `BioSequence` must implement the following, with `E` being an
-encoded data type:
+# Interface
+This section lists everything a subtype `T` of `BioSequence` can or must implement.
+`E` is the encoded data type. For compatibility with existing `Alphabet`s, it must be `UInt`.
 
+## All sequences
+Must implement:
 * `Base.length(::T)::Int`
 * `encoded_data_eltype(::Type{T})::Type{E}`
 * `extract_encoded_element(::T, ::Integer)::E`. For valid symbols,
   `extract_encoded_element(s, i) == encode(Alphabet(s), s[i])`.
-* `copy(::T)`
+* `copy(::T)`, returning an [`owning_type`](@ref)`(T)`. Mutating the original must never
+  change the copy, or vice versa. Hence, only types whose symbols can never change may
+  return the sequence itself. Types with the constructor `T(undef, ::Int)` get a default.
 * `T` must be able to be constructed from any iterable with `length` defined and
   with a known, compatible element type.
 
-Furthermore, mutable sequences should implement
-* `encoded_setindex!(::T, ::E, ::Integer)`
-* `T(undef, ::Int)`
-* For resizable sequences, `resize!(::T, ::Int)`
+Can implement:
+* `==` and `isless`, to support comparison. There is no default. Types that compare equal
+  to other sequence types must also have matching `hash` methods.
 
-For compatibility with existing `Alphabet`s, the encoded data eltype must be `UInt`.
+## Mutable sequences
+Should implement:
+* `encoded_setindex!(::T, ::E, ::Integer)`
+* `T(undef, n::Int)`. This must return a mutable `T` of length `n`, or throw, for example
+  if `T` cannot have that length. It must never return another type.
+
+Can implement:
+* `similar(::T, ::Integer)`, to return another mutable type than `T`.
+
+## Resizable sequences
+Mutable sequences that can change length must implement both:
+* `isresizable(::Type{T}) = true`. See [`isresizable`](@ref).
+* `resize!(::T, ::Int)`, which must keep the existing symbols up to the new length,
+  and return the sequence.
+
+## Sequences that do not own their data, such as views
+Must implement:
+* `owning_type(::Type{T})`. See [`owning_type`](@ref).
+
+## Functions returning new sequences
+Functions such as `x[1:3]`, `reverse(x)` and `x * y` return an `owning_type(x)`. Their
+default methods need the constructor `T(undef, ::Int)` and throw for types without it.
+Such types can implement the individual functions instead.
+`x[:]` forwards to indexing with a range. To customize both, implement
+`getindex(::T, ::AbstractUnitRange{<:Integer})`.
 """
 abstract type BioSequence{A <: Alphabet} end
 
@@ -58,13 +86,45 @@ Base.eltype(::Type{<:BioSequence{A}}) where {A <: Alphabet} = eltype(A)
 Alphabet(::Type{<:BioSequence{A}}) where {A <: Alphabet} = A()
 Alphabet(x::BioSequence) = Alphabet(typeof(x))
 Base.isempty(x::BioSequence) = iszero(length(x))
-Base.empty(::Type{T}) where {T <: BioSequence} = T(eltype(T)[])
+Base.empty(::Type{T}) where {T <: BioSequence} = owning_type(T)(undef, 0)
 Base.empty(x::BioSequence) = empty(typeof(x))
 BitsPerSymbol(x::BioSequence) = BitsPerSymbol(Alphabet(typeof(x)))
 bits_per_symbol(::Type{T}) where {T <: BioSequence} = bits_per_symbol(Alphabet(T))
 bits_per_symbol(x::BioSequence) = bits_per_symbol(typeof(x))
 Base.hash(s::BioSequence, x::UInt) = foldl((a, b) -> hash(b, a), s, init = x)
 
+"""
+    owning_type(::Type{T <: BioSequence})
+    owning_type(x::BioSequence) = owning_type(typeof(x))
+
+Get the type of new sequences derived from a `T`, for example by `copy`, `reverse` or
+indexing with a range. This is `T` itself, unless `T` does not own its data.
+
+Only non-owning sequence types, such as views, should add methods to this function.
+They should implement the method taking a type, and return a type which owns its
+data and has the same alphabet.
+
+# Examples
+```jldoctest
+julia> BioSequences.owning_type(dna"TAG")
+LongDNA{4} (alias for LongSequence{DNAAlphabet{4}})
+
+julia> BioSequences.owning_type(view(dna"TAG", 1:2))
+LongDNA{4} (alias for LongSequence{DNAAlphabet{4}})
+```
+"""
+owning_type(::Type{T}) where {T <: BioSequence} = T
+owning_type(x::BioSequence) = owning_type(typeof(x))
+
+Base.copy(x::BioSequence) = copyto!(owning_type(x)(undef, length(x)), x)
+
+"""
+    similar(seq::BioSequence, len::Integer = length(seq))
+
+Create a mutable sequence of length `len` with the same alphabet as `seq` and
+unspecified content. The result may have a different type than `seq`.
+Defaults to `typeof(seq)(undef, len)`.
+"""
 function Base.similar(seq::BioSequence, len::Integer = length(seq))
     return typeof(seq)(undef, len)
 end
@@ -73,11 +133,44 @@ end
     throw(DimensionMismatch("destination has length $actual, expected $expected"))
 end
 
-# Give an output sequence the length of its new content. A sequence type has a
-# fixed length if it does not implement resize!.
+"""
+    isresizable(::Type{T <: BioSequence})::Bool
+    isresizable(x::BioSequence) = isresizable(typeof(x))
+
+Whether sequences of type `T` can change length. The default is `false`.
+
+Resizable sequence types must implement the method taking a type, and `resize!`.
+Functions that change the length of a sequence, such as `push!` and `deleteat!`,
+throw an `ArgumentError` without modifying the sequence if it is not resizable.
+
+# Examples
+```jldoctest
+julia> BioSequences.isresizable(dna"TAG")
+false
+
+julia> BioSequences.isresizable(ResizableSeq(dna"TAG"))
+true
+```
+"""
+isresizable(::Type{<:BioSequence}) = false
+isresizable(x::BioSequence) = isresizable(typeof(x))
+
+# Call this before modifying anything, so that failing functions leave seq intact.
+check_resizable(seq::BioSequence) = isresizable(seq) || throw_not_resizable(typeof(seq))
+
+@noinline function throw_not_resizable(T::Type)
+    throw(
+        ArgumentError(
+            "cannot change the length of a sequence of type $T, because " *
+                "`BioSequences.isresizable` returns `false` for this type"
+        )
+    )
+end
+
+# Give an output sequence the length of its new content.
 function fit_length!(seq::BioSequence, len::Integer)
     length(seq) == len && return seq
-    applicable(resize!, seq, len) || throw_length_mismatch(length(seq), len)
+    isresizable(seq) || throw_length_mismatch(length(seq), len)
     return resize!(seq, len)
 end
 
@@ -160,7 +253,6 @@ joinlen(seq::BioSequence) = length(seq)
 
 Base.join(::Type{T}, it) where {T <: BioSequence} = join(T, collect(it)::AbstractArray)
 
-owning_type(x::BioSequence) = typeof(x)
 Base.repeat(chunk::BioSequence, n::Integer) = join(owning_type(chunk), (chunk for _ in 1:n))
 Base.:^(x::BioSequence, n::Integer) = repeat(x, n)
 

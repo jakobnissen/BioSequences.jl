@@ -55,6 +55,7 @@ end
 @testset "BioSequences" begin
     include("biosequences/biosequence.jl")
     include("biosequences/indexing.jl")
+    include("biosequences/ownership.jl")
     include("biosequences/misc.jl")
 end
 

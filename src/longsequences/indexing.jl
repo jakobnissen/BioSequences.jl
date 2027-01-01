@@ -18,7 +18,7 @@ end
 # More efficient due to copyto!
 function Base.getindex(seq::SeqOrView, part::AbstractUnitRange{<:Integer})
     @boundscheck checkbounds(seq, part)
-    newseq = similar(seq, length(part))
+    newseq = owning_type(seq)(undef, length(part))
     return copyto!(newseq, view(seq, part))
 end
 

@@ -7,6 +7,8 @@ struct SequenceRegion{A, S <: BioSequence{A}} <: BioSequence{A}
     len::Int
 end
 Base.length(x::SequenceRegion) = x.len
+owning_type(::Type{SequenceRegion{A, S}}) where {A, S} = owning_type(S)
+Base.similar(x::SequenceRegion, n::Integer) = similar(x.source, n)
 Base.setindex!(x::SequenceRegion, v, i::Integer) = setindex!(x.source, v, x.start + (i - 1))
 encoded_data_eltype(::Type{SequenceRegion{A, S}}) where {A, S} = encoded_data_eltype(S)
 extract_encoded_element(x::SequenceRegion, i::Integer) = extract_encoded_element(x.source, x.start + (i - 1))
@@ -43,5 +45,5 @@ end
 storage_owner(x::SequenceRegion) = storage_owner(x.source)
 owner_span(x::SequenceRegion) = owner_span(x.source)[x.start:(x.start + x.len - 1)]
 function snapshot_source(x::SequenceRegion)
-    return SequenceRegion(x.source[x.start:(x.start + x.len - 1)], 1, x.len)
+    return SequenceRegion(copy(x), 1, x.len)
 end

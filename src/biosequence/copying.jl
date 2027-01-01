@@ -61,7 +61,7 @@ pin_source(x::BioSequence) = region(x, 1:length(x))
     copy!(dst::BioSequence, src)
 
 Replace the contents of `dst`. If the lengths differ, call `resize!` on
-`dst`, or throw a `DimensionMismatch` if `dst` has a fixed length.
+`dst`, or throw a `DimensionMismatch` if `dst` is not resizable.
 Encoding errors can leave a partial result.
 
 !!! warning

@@ -59,7 +59,6 @@ function (::Type{T})(it) where {T <: OwnedSeq}
     return dst
 end
 
-Base.empty(::Type{T}) where {T <: OwnedSeq} = T(undef, 0)
 (::Type{T})() where {T <: OwnedSeq} = empty(T)
 
 LongSequence(seq::BioSequence{A}) where {A} = LongSequence{A}(seq)

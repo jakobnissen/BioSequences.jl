@@ -11,7 +11,10 @@
 
 Completely empty the biological sequence `seq`.
 """
-Base.empty!(seq::BioSequence) = resize!(seq, 0)
+function Base.empty!(seq::BioSequence)
+    check_resizable(seq)
+    return resize!(seq, 0)
+end
 
 """
     push!(seq::BioSequence, x)
@@ -19,6 +22,7 @@ Base.empty!(seq::BioSequence) = resize!(seq, 0)
 Append a biological symbol `x` to a biological sequence `seq`.
 """
 function Base.push!(seq::BioSequence, x)
+    check_resizable(seq)
     x_ = convert(eltype(seq), x)
     resize!(seq, length(seq) + 1)
     @inbounds seq[end] = x_
@@ -32,6 +36,7 @@ Remove the symbol from the end of a biological sequence `seq` and return it.
 Returns a variable of `eltype(seq)`.
 """
 function Base.pop!(seq::BioSequence)
+    check_resizable(seq)
     if isempty(seq)
         throw(ArgumentError("sequence must be non-empty"))
     end
@@ -58,6 +63,7 @@ ATAGCA
 ```
 """
 function Base.insert!(seq::BioSequence, i::Integer, x)
+    check_resizable(seq)
     i == length(seq) + 1 && return push!(seq, x)
     checkbounds(seq, i)
     resize!(seq, length(seq) + 1)
@@ -87,6 +93,7 @@ TACAGGAGTGCA
 ```
 """
 function spliceinto!(seq::BioSequence, i::Integer, x)
+    check_resizable(seq)
     oldlen = length(seq)
     i == oldlen + 1 && return append!(seq, x)
     @boundscheck checkbounds(seq, i)
@@ -134,6 +141,7 @@ function spliceinto!(seq::BioSequence, span::UnitRange, x)
     input = pin_source(input)
     xlen = length(input)
     stop = first(span) + xlen - 1
+    length(span) == xlen || check_resizable(seq)
     if length(span) < xlen
         resize!(seq, oldlen + xlen - length(span))
         tail = region(seq, (stop + 1):length(seq))
@@ -156,6 +164,7 @@ Delete the specified `range` from a biological sequence `seq`.
 Modifies the input sequence.
 """
 function Base.deleteat!(seq::BioSequence, range::UnitRange{<:Integer})
+    check_resizable(seq)
     checkbounds(seq, range)
     isempty(range) && return seq
     copyto!(region(seq, first(range):(length(seq) - length(range))), region(seq, (last(range) + 1):length(seq)))
@@ -172,6 +181,7 @@ Delete a biological symbol at a single position `i` in a biological sequence
 Modifies the input sequence.
 """
 function Base.deleteat!(seq::BioSequence, i::Integer)
+    check_resizable(seq)
     checkbounds(seq, i)
     copyto!(region(seq, i:(length(seq) - 1)), region(seq, (i + 1):length(seq)))
     resize!(seq, length(seq) - 1)
@@ -189,6 +199,7 @@ Modifies and returns `seq`.
     If it might, pass `copy(other)` instead.
 """
 function Base.append!(seq::BioSequence, other)
+    check_resizable(seq)
     start = length(seq) + 1
     scheme, input = prepare_source(Alphabet(seq), other)
     input = pin_source(input)
@@ -204,6 +215,7 @@ Remove the symbol from the beginning of a biological sequence `seq` and return
 it. Returns a variable of `eltype(seq)`.
 """
 function Base.popfirst!(seq::BioSequence)
+    check_resizable(seq)
     if isempty(seq)
         throw(ArgumentError("sequence must be non-empty"))
     end
@@ -218,15 +230,18 @@ end
 Insert a biological symbol `x` at the beginning of a biological sequence `seq`.
 """
 function Base.pushfirst!(seq::BioSequence, x)
+    check_resizable(seq)
     resize!(seq, length(seq) + 1)
     copyto!(region(seq, 2:length(seq)), region(seq, 1:(length(seq) - 1)))
     @inbounds seq[firstindex(seq)] = x
     return seq
 end
 
-Base.filter(f, seq::BioSequence) = filter!(f, copy(seq))
+# Do not use filter!, since the sequence may not be resizable.
+Base.filter(f, seq::BioSequence) = copy_selected(seq, Bool[f(x) for x in seq])
 
 function Base.filter!(f, seq::BioSequence)
+    check_resizable(seq)
     ind = 0
     @inbounds for i in eachindex(seq)
         if f(seq[i])

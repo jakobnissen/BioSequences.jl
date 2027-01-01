@@ -18,6 +18,16 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
   `extract_encoded_element` and `encoded_setindex!`.
 * The API for ASCII alphabets is now public: `BioSequences.AsciiAlphabet`,
   `UnicodeAlphabet`, `AlphabetCode`, `codetype` and `tryencode_ascii`.
+* `BioSequences.owning_type` is now public. Custom sequence types that do not own their
+  data must implement it. Functions returning a new sequence, such as `reverse`, `*` and
+  range indexing, create an `owning_type(x)` with the constructor `T(undef, n)`.
+* `empty(T)` for a sequence type `T` now creates an empty `BioSequences.owning_type(T)`
+  with the constructor taking `undef`. For example, `empty` of a view type returns a
+  `LongSequence`.
+* `x[:]` now forwards to indexing with a range instead of `copy`.
+* Custom sequence types that can change length must now implement
+  `BioSequences.isresizable(::Type{T}) = true` in addition to `resize!`. Functions that
+  change the length of other sequences throw an `ArgumentError` before modifying them.
 * Remove `BioSequences.has_interface`. The requirements for custom types are described
   in the docstrings of `Alphabet` and `BioSequence`.
 * Custom `BioSequence` types must define `==` and `isless` to support comparison.

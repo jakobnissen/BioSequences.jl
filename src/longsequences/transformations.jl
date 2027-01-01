@@ -97,15 +97,7 @@ function Base.prepend!(seq::ResizableSeq, other)
     return seq
 end
 
-# Reject operations that would otherwise move symbols before trying to resize.
-Base.deleteat!(seq::FixedSeq, i::Integer) = deleteat!(seq, i:i)
-function Base.deleteat!(::FixedSeq, ::UnitRange{<:Integer})
-    throw(ArgumentError("deleteat! requires a resizable sequence"))
-end
-
-function Base.filter!(_, ::FixedSeq)
-    throw(ArgumentError("filter! requires a resizable sequence"))
-end
+Base.filter(f, seq::ResizableSeq) = filter!(f, copy(seq))
 
 function Base.filter(f, seq::FixedSeq{A}) where {A}
     tmp = filter!(f, ResizableSeq(seq))

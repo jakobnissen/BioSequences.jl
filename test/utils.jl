@@ -1,6 +1,18 @@
 # This file contains only utility functions that do NOT
 # depend on BioSequences
 
+# A vector with the indices (1:length(data)) .+ offset
+struct OffsetVec{T} <: AbstractVector{T}
+    data::Vector{T}
+    offset::Int
+end
+Base.size(x::OffsetVec) = size(x.data)
+Base.axes(x::OffsetVec) = (Base.IdentityUnitRange(eachindex(x.data) .+ x.offset),)
+function Base.getindex(x::OffsetVec, i::Int)
+    @boundscheck checkbounds(x, i)
+    return x.data[i - x.offset]
+end
+
 const codons = [
     "AAA", "AAC", "AAG", "AAU",
     "ACA", "ACC", "ACG", "ACU",

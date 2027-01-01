@@ -181,3 +181,35 @@ end
     @test BioSequences.prevposition(ind) == BioSequences.BitIndex{4, UInt64}(12)
     @test BioSequences.nextposition(ind) == BioSequences.BitIndex{4, UInt64}(20)
 end
+
+@testset "Vectors with offset axes" begin
+    for T in (SimpleSeq, LongRNA{2}, LongRNA{4}, ResizableSeq{RNAAlphabet{2}}), off in (-2, 3)
+        seq = T(rna"ACGU")
+        symbols = OffsetVec([RNA_G, RNA_U], off)
+        mask = [true, false, false, true]
+
+        # The mask indices must match those of the sequence
+        @test_throws ArgumentError seq[OffsetVec(mask, off)]
+        @test_throws ArgumentError seq[OffsetVec(mask, off)] = symbols
+        @test String(seq) == "ACGU"
+
+        @test String(seq[OffsetVec([4, 1], off)]) == "UA"
+        @test String(setindex!(copy(seq), symbols, mask)) == "GCGU"
+        @test String(setindex!(copy(seq), symbols, 2:3)) == "AGUU"
+        @test String(setindex!(copy(seq), symbols, OffsetVec([4, 1], -off))) == "UCGG"
+
+        @test String(copyto!(copy(seq), symbols)) == "GUGU"
+        @test String(copyto!(copy(seq), 2, symbols, off + 2, 1)) == "AUGU"
+        @test_throws BoundsError copyto!(copy(seq), 2, symbols, off + 2, 2)
+        @test String(copy!(T(undef, 2), symbols)) == "GU"
+        @test String(join(T, OffsetVec([seq, seq], off))) == "ACGUACGU"
+        if BioSequences.isresizable(T)
+            @test String(append!(copy(seq), symbols)) == "ACGUGU"
+            @test String(spliceinto!(copy(seq), 2, symbols)) == "AGUCGU"
+        end
+    end
+    @test LongRNA{2}(OffsetVec([RNA_G, RNA_U], 3)) == rna"GU"
+
+    # Also strings where character and byte indices differ
+    @test_throws Exception setindex!(LongRNA{2}("AC"), "ÆG", [true, true])
+end

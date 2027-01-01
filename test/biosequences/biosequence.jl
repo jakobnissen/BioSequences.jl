@@ -18,6 +18,7 @@ BioSequences.extract_encoded_element(x::SimpleSeq, i::Integer) = x.x[i]
 
 BioSequences.encoded_setindex!(x::SimpleSeq, e::UInt, i::Integer) = x.x[i] = e
 SimpleSeq(::UndefInitializer, x::Integer) = SimpleSeq(Unsafe(), zeros(UInt, x))
+BioSequences.isresizable(::Type{SimpleSeq}) = true
 Base.resize!(x::SimpleSeq, len::Int) = (resize!(x.x, len); x)
 
 struct BadCollectIterator end

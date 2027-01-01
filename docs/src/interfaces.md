@@ -75,7 +75,8 @@ The alphabet defines each scalar code. For every valid symbol,
 `extract_encoded_element(s, i) == encode(Alphabet(s), s[i])`. Use `UInt` for
 these codes, independently of storage word size, packing order or alignment.
 
-Recall the required methods that define the [`BioSequence`](@ref) interface.
+The docstring of [`BioSequence`](@ref) lists the full interface, including the methods
+needed by mutable sequences, resizable sequences and views.
 
 To create an example custom sequence type, we need to create a singleton type that
 implements a few methods in order to conform to the interface as described in the
@@ -107,11 +108,26 @@ julia> function BioSequences.extract_encoded_element(x::Codon, i::Int)
            ((x.x >>> (6-2i)) & 3) % UInt
        end
 
-julia> Base.copy(seq::Codon) = Codon(seq.x)
+julia> Base.copy(seq::Codon) = seq # immutable
 
 julia> String(Codon([RNA_C, RNA_U, RNA_A]))
 "CUA"
 ```
+
+Functions such as `reverse` return a sequence of the same type as their input.
+Their default methods create a new mutable sequence and write to it, so they throw for
+immutable types like `Codon`. Implement the functions you need directly:
+
+```julia
+Base.reverse(x::Codon) = Codon((x[3], x[2], x[1]))
+```
+
+Mutable types which implement `T(undef, n)` get these functions, and indexing with
+ranges, without further work. Types that do not own their data, such as views, must
+implement [`BioSequences.owning_type`](@ref) to choose the type of the result.
+
+`similar` may return a different type, as long as it is mutable. It is not used by
+the default methods, so implementing it does not change what they return.
 
 ## Equality, ordering and hashing
 

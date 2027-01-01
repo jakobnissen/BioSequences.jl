@@ -41,8 +41,8 @@ encoded_data_eltype(::Type{<:SeqOrView}) = UInt
 symbols_per_data_element(x::SeqOrView) = div(64, bits_per_symbol(x))
 
 Base.similar(::LongSubSeq{A}, n::Integer) where {A} = LongSequence{A}(undef, n)
-Base.empty(::LongSubSeq{A}) where {A} = LongSequence{A}()
-Base.copy(x::SeqOrView) = copyto!(similar(x), x)
+owning_type(::Type{LongSubSeq{A}}) where {A} = LongSequence{A}
+isresizable(::Type{<:ResizableSeq}) = true
 
 Base.@propagate_inbounds function LongSubSeq{A}(seq::SeqOrView{B}, part::AbstractUnitRange{<:Integer}) where {A, B}
     if !(recoding_scheme(A(), B()) isa Copyable)
@@ -60,7 +60,6 @@ LongSubSeq(seq::SeqOrView{A}) where {A} = LongSubSeq{A}(seq)
 Base.@propagate_inbounds LongSubSeq(seq::SeqOrView{A}, r::AbstractUnitRange) where {A} = LongSubSeq{A}(seq, r)
 LongSubSeq(seq::SeqOrView, ::Colon) = LongSubSeq(seq)
 Base.@propagate_inbounds Base.view(seq::SeqOrView, r::Union{Colon, AbstractUnitRange}) = LongSubSeq(seq, r)
-owning_type(::LongSubSeq{A}) where {A} = LongSequence{A}
 
 @inline region(x::SeqOrView, r) = view(x, r)
 

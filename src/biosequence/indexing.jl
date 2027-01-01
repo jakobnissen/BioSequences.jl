@@ -45,7 +45,13 @@ end
 
 Base.@propagate_inbounds function Base.getindex(x::BioSequence, bools::AbstractVector{Bool})
     @boundscheck checkbounds(x, bools)
-    res = similar(x, count(bools))
+    return copy_selected(x, bools)
+end
+
+# The caller must check that x and bools have the same length.
+function copy_selected(x::BioSequence, bools::AbstractVector{Bool})
+    Base.require_one_based_indexing(bools)
+    res = owning_type(x)(undef, count(bools))
     ind = 0
     @inbounds for i in eachindex(bools)
         if bools[i]
@@ -58,15 +64,16 @@ end
 
 Base.@propagate_inbounds function Base.getindex(x::BioSequence, i::AbstractVector{<:Integer})
     @boundscheck checkbounds(x, i)
-    isempty(i) && return empty(x)
-    res = similar(x, length(i))
+    res = owning_type(x)(undef, length(i))
+    offset = firstindex(i) - 1
     @inbounds for ind in eachindex(res)
-        res[ind] = x[i[ind]]
+        res[ind] = x[i[ind + offset]]
     end
     return res
 end
 
-Base.getindex(x::BioSequence, ::Colon) = copy(x)
+# Forward to range indexing, so that x[:] and x[1:end] return the same type.
+Base.getindex(x::BioSequence, ::Colon) = x[Base.OneTo(length(x))]
 
 ## Setindex
 Base.@propagate_inbounds function Base.setindex!(x::BioSequence, v, i::Integer)
@@ -113,17 +120,18 @@ Base.@propagate_inbounds function Base.setindex!(seq::BioSequence, x, locs::Abst
 end
 
 Base.@propagate_inbounds function Base.setindex!(seq::BioSequence, x, locs::AbstractVector{Bool})
+    Base.require_one_based_indexing(locs)
     @boundscheck checkbounds(seq, locs)
     n = count(locs)
     @boundscheck if length(x) != n
         throw(DimensionMismatch("Attempt to assign $(length(x)) values to $n destinations"))
     end
     x = unalias(seq, x)
-    j = 0
+    j = firstindex(x)
     @inbounds for i in eachindex(locs)
         if locs[i]
-            j += 1
             seq[i] = x[j]
+            j = nextind(x, j)
         end
     end
     return seq
