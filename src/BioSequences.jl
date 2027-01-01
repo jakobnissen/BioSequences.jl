@@ -197,7 +197,7 @@ export
     scoreat
 
 public encode, tryencode, decode, BitsPerSymbol, EncodeError
-public encoded_data_eltype, extract_encoded_element, encoded_setindex!
+public extract_encoded_element, encoded_setindex!
 public owning_type, isresizable
 public AlphabetCode, AsciiAlphabet, UnicodeAlphabet, codetype, tryencode_ascii
 public standard_genetic_code
@@ -319,8 +319,8 @@ end
 Base.findall(f::Function, seq::BioSequence) = collect(search(f, seq; overlap = DEFAULT_OVERLAP))
 
 function Base.findall(pat, seq::BioSequence, rng::UnitRange{Int}; overlap::Bool = DEFAULT_OVERLAP)
-    v = view(seq, rng)
-    itr = search(pat, v; overlap)
+    # Not all sequence types implement view
+    itr = search(pat, region(seq, rng); overlap)
     return map(x -> rng[x], itr)
 end
 

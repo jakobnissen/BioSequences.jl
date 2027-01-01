@@ -14,8 +14,14 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 * Custom ASCII alphabets now implement `BioSequences.tryencode_ascii` and
   return a `UInt` code or `nothing` for each byte.
 * The interface for custom types is now public: `BioSequences.encode`, `tryencode`,
-  `decode`, `BitsPerSymbol`, `EncodeError`, `encoded_data_eltype`,
+  `decode`, `BitsPerSymbol`, `EncodeError`,
   `extract_encoded_element` and `encoded_setindex!`.
+* Remove `BioSequences.encoded_data_eltype`. Custom sequence types must now use `UInt` codes
+  in `extract_encoded_element` and `encoded_setindex!`.
+* `findall` with a search query and a range now works for custom sequence types that do
+  not implement `view`.
+* Document that uninitialized sequences may contain invalid symbols, and that custom
+  sequence and alphabet types must not have undefined behaviour when given them.
 * The API for ASCII alphabets is now public: `BioSequences.AsciiAlphabet`,
   `UnicodeAlphabet`, `AlphabetCode`, `codetype` and `tryencode_ascii`.
 * `BioSequences.owning_type` is now public. Custom sequence types that do not own their

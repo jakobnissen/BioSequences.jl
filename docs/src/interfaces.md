@@ -55,7 +55,7 @@ julia> function BioSequences.tryencode(::ReducedAAAlphabet, aa::AminoAcid)
        end
 
 julia> function BioSequences.decode(::ReducedAAAlphabet, x::UInt)
-           x ≥ length(DEC_LUT) && throw(DomainError(aa))
+           x ≥ length(DEC_LUT) && throw(DomainError(x))
            @inbounds DEC_LUT[x + UInt(1)]
        end
 
@@ -72,8 +72,8 @@ characters and `nothing` for invalid or non-ASCII bytes.
 ## Implementing custom BioSequences
 
 The alphabet defines each scalar code. For every valid symbol,
-`extract_encoded_element(s, i) == encode(Alphabet(s), s[i])`. Use `UInt` for
-these codes, independently of storage word size, packing order or alignment.
+`extract_encoded_element(s, i) == encode(Alphabet(s), s[i])`. The codes
+must be of type `UInt`, independently of storage word size, packing order or alignment.
 
 The docstring of [`BioSequence`](@ref) lists the full interface, including the methods
 needed by mutable sequences, resizable sequences and views.
@@ -102,9 +102,7 @@ Codon
 
 julia> Base.length(::Codon) = 3
 
-julia> BioSequences.encoded_data_eltype(::Type{Codon}) = UInt
-
-julia> function BioSequences.extract_encoded_element(x::Codon, i::Int)
+julia> function BioSequences.extract_encoded_element(x::Codon, i::Integer)
            ((x.x >>> (6-2i)) & 3) % UInt
        end
 

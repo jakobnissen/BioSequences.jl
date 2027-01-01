@@ -4,7 +4,6 @@ struct ImmutableSeq <: BioSequence{RNAAlphabet{2}}
 end
 Base.length(::ImmutableSeq) = 3
 Base.copy(x::ImmutableSeq) = x
-BioSequences.encoded_data_eltype(::Type{ImmutableSeq}) = UInt
 BioSequences.extract_encoded_element(x::ImmutableSeq, i::Integer) = x.codes[i]
 
 # A mutable sequence that can neither be resized nor viewed.
@@ -13,7 +12,6 @@ struct FixedLengthSeq <: BioSequence{RNAAlphabet{2}}
 end
 FixedLengthSeq(::UndefInitializer, n::Integer) = FixedLengthSeq(zeros(UInt, n))
 Base.length(x::FixedLengthSeq) = length(x.codes)
-BioSequences.encoded_data_eltype(::Type{FixedLengthSeq}) = UInt
 BioSequences.extract_encoded_element(x::FixedLengthSeq, i::Integer) = x.codes[i]
 BioSequences.encoded_setindex!(x::FixedLengthSeq, e::UInt, i::Integer) = x.codes[i] = e
 
@@ -125,4 +123,38 @@ Base.resize!(::FixedLengthSeq, ::Int) = error("must not be called")
         @test String(spliceinto!(x, 1:2, rna"AC")) == "ACA"
         @test String(copy!(x, rna"CUA")) == "CUA"
     end
+end
+
+@testset "Searching a range without view" begin
+    immutable = ImmutableSeq((1, 3, 1))
+    fixed = copyto!(FixedLengthSeq(undef, 3), rna"CUC")
+    for x in (immutable, fixed, LongRNA{2}("CUC"))
+        @test findall(ExactSearchQuery(rna"C"), x, 2:3) == [3:3]
+        @test findall(ExactSearchQuery(rna"UC"), x, 2:3) == [2:3]
+        @test isempty(findall(ExactSearchQuery(rna"CU"), x, 2:3))
+        @test_throws BoundsError findall(ExactSearchQuery(rna"C"), x, 2:4)
+    end
+    @test_throws MethodError view(immutable, 1:2)
+    @test_throws MethodError view(fixed, 1:2)
+end
+
+@testset "Invalid symbols" begin
+    # Uninitialized sequences can contain any code
+    seq = LongAA(undef, 256)
+    for i in eachindex(seq)
+        BioSequences.encoded_setindex!(seq, UInt(i - 1), i)
+    end
+    @test count(isvalid, collect(seq)) == length(symbols(AminoAcidAlphabet()))
+    @test copy(seq) == seq
+    @test reverse(reverse(seq)) == seq
+    @test findfirst(ExactSearchQuery(seq), seq) == 1:256
+    @test count(isgap, seq) == 1
+
+    err = try
+        LongAA(collect(seq))
+    catch err
+        err
+    end
+    @test err isa BioSequences.EncodeError
+    @test occursin("Invalid Amino Acid", sprint(showerror, err))
 end

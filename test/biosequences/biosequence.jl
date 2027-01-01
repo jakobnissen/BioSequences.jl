@@ -13,7 +13,6 @@ end
 Base.:(==)(a::SimpleSeq, b::SimpleSeq) = a.x == b.x
 Base.copy(x::SimpleSeq) = SimpleSeq(Unsafe(), copy(x.x))
 Base.length(x::SimpleSeq) = length(x.x)
-BioSequences.encoded_data_eltype(::Type{SimpleSeq}) = UInt
 BioSequences.extract_encoded_element(x::SimpleSeq, i::Integer) = x.x[i]
 
 BioSequences.encoded_setindex!(x::SimpleSeq, e::UInt, i::Integer) = x.x[i] = e

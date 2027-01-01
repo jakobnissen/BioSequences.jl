@@ -37,7 +37,6 @@ Base.length(x::LongSequence) = x.len
 Base.length(x::OffsetSeq) = Int(x.len_offset & LENGTH_MASK)
 offset(::LongSequence) = 0
 offset(x::OffsetSeq) = Int(x.len_offset >> 58)
-encoded_data_eltype(::Type{<:SeqOrView}) = UInt
 symbols_per_data_element(x::SeqOrView) = div(64, bits_per_symbol(x))
 
 Base.similar(::LongSubSeq{A}, n::Integer) where {A} = LongSequence{A}(undef, n)

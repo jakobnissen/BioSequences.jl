@@ -49,7 +49,7 @@ end
 # The entry point for choosing how to read a source. This depends only on types,
 # so the compiler can resolve it and remove the untaken branches.
 function RecodingScheme(dst::Alphabet, ::Type{S}) where {S}
-    if S <: BioSequence && encoded_data_eltype(S) === UInt
+    if S <: BioSequence
         return recoding_scheme(dst, Alphabet(S))
     elseif S <: AbstractString && has_utf8_codeunits(S) && codetype(dst) isa AsciiAlphabet
         return AsciiEncode()
@@ -87,13 +87,7 @@ function try_copy_encoded!(scheme::RecodingScheme, dst::BioSequence, src)::Union
     for j in eachindex(dst)
         code = tryrecode_at(scheme, A, src, i)
         isnothing(code) && return i
-        if encoded_data_eltype(typeof(dst)) === UInt
-            encoded_setindex!(dst, code, j)
-        else
-            # A sequence with its own code representation may specialize
-            # symbol assignment instead of accepting interoperable codes.
-            dst[j] = scheme isa AsciiEncode ? Char(src[i]) : src[i]
-        end
+        encoded_setindex!(dst, code, j)
         i = nextind(src, i)
     end
     return nothing

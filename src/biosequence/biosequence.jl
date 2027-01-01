@@ -14,7 +14,7 @@ and is parameterized by an `Alphabet`, which controls the element type.
 # Extended help
 Its subtypes are characterized by:
 * Being a linear container type with random access and indices `Base.OneTo(length(x))`.
-* Containing zero or more internal data elements of type `encoded_data_eltype(typeof(x))`.
+* Containing zero or more symbols, each represented by a code of type `UInt`.
 * Being associated with an `Alphabet`, `A`, by being a subtype of `BioSequence{A}`.
 
 A `BioSequence{A}` is indexed by an integer. The `BioSequence` subtype, the index
@@ -24,14 +24,14 @@ Hence, the element type and container type of a `BioSequence` are separated.
 
 # Interface
 This section lists everything a subtype `T` of `BioSequence` can or must implement.
-`E` is the encoded data type. For compatibility with existing `Alphabet`s, it must be `UInt`.
+Codes are always of type `UInt`, no matter how `T` stores them.
 
 ## All sequences
 Must implement:
 * `Base.length(::T)::Int`
-* `encoded_data_eltype(::Type{T})::Type{E}`
-* `extract_encoded_element(::T, ::Integer)::E`. For valid symbols,
-  `extract_encoded_element(s, i) == encode(Alphabet(s), s[i])`.
+* `extract_encoded_element(::T, ::Integer)::UInt`. For valid symbols,
+  `extract_encoded_element(s, i) == encode(Alphabet(s), s[i])`. It must accept any
+  `Integer` index, but need not check bounds. This is up to the caller.
 * `copy(::T)`, returning an [`owning_type`](@ref)`(T)`. Mutating the original must never
   change the copy, or vice versa. Hence, only types whose symbols can never change may
   return the sequence itself. Types with the constructor `T(undef, ::Int)` get a default.
@@ -41,12 +41,15 @@ Must implement:
 Can implement:
 * `==` and `isless`, to support comparison. There is no default. Types that compare equal
   to other sequence types must also have matching `hash` methods.
+* `view(::T, ::AbstractUnitRange{<:Integer})`, returning a sequence that shares memory with
+  the original. There is no default.
 
 ## Mutable sequences
 Should implement:
-* `encoded_setindex!(::T, ::E, ::Integer)`
+* `encoded_setindex!(::T, ::UInt, ::Integer)`
 * `T(undef, n::Int)`. This must return a mutable `T` of length `n`, or throw, for example
   if `T` cannot have that length. It must never return another type.
+  The symbols are unspecified until they are written. See "Invalid symbols" below.
 
 Can implement:
 * `similar(::T, ::Integer)`, to return another mutable type than `T`.
@@ -67,6 +70,12 @@ default methods need the constructor `T(undef, ::Int)` and throw for types witho
 Such types can implement the individual functions instead.
 `x[:]` forwards to indexing with a range. To customize both, implement
 `getindex(::T, ::AbstractUnitRange{<:Integer})`.
+
+## Invalid symbols
+Reading a symbol of `T(undef, n)` before writing it gives an unspecified symbol, which may
+not be in the alphabet. Functions given such a sequence may throw or return an arbitrary
+result, but the behaviour must not be undefined. Hence, no code may assume that the symbols
+of a sequence are valid, for example to skip a bounds check when using one as an index.
 """
 abstract type BioSequence{A <: Alphabet} end
 
@@ -263,21 +272,15 @@ function Base.:*(fst::BioSequence, rest::BioSequence...)
 end
 
 """
-    encoded_data_eltype(::Type{<:BioSequence})
+    extract_encoded_element(::BioSequence{A}, i::Integer)::UInt
 
-Returns the element type of the encoded data of the `BioSequence`.
-This is the scalar return type of `extract_encoded_element`. Storage words may have a different type.
+Get the code of the symbol at index `i`. For valid symbols,
+`extract_encoded_element(s, i) == encode(Alphabet(s), s[i])`.
 
-See also: [`BioSequence`](@ref)
-"""
-function encoded_data_eltype end
-
-"""
-    extract_encoded_element(::BioSequence{A}, i::Integer)
-
-For valid symbols, `extract_encoded_element(s, i) == encode(Alphabet(s), s[i])`.
-Use `UInt` for interoperable scalar codes. The sequence controls packing,
-word size, order and alignment.
+This function need not check bounds, so callers must ensure that `i` is in bounds.
+The code may be invalid, if the symbol at `i` has not been initialized.
+The code must be a `UInt`, but the sequence controls how it is stored,
+including packing, word size, order and alignment.
 
 See also: [`BioSequence`](@ref)
 """
@@ -285,10 +288,9 @@ function extract_encoded_element end
 
 
 """
-    encoded_setindex!(seq::BioSequence, x::E, i::Integer)
+    encoded_setindex!(seq::BioSequence, code::UInt, i::Integer)
 
-Given encoded data `x` of type `encoded_data_eltype(typeof(seq))`,
-set the internal sequence data at the given index.
+Set the symbol at index `i` to the one with the given code.
 
 See also: [`BioSequence`](@ref)
 """

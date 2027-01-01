@@ -21,21 +21,24 @@ and T for a DNA alphabet that requires only 2 bits to represent each symbol.
   of the alphabet's element type, as well as the decoding, the inverse process.
 * The alphabet determines the scalar code. For valid symbols,
   `extract_encoded_element(s, i) == encode(Alphabet(s), s[i])`.
-* An `Alphabet`'s `tryencode` method must not produce invalid data.
+* An `Alphabet`'s `tryencode` method must not produce invalid data. Different symbols must
+  have different codes, and all codes must be below `2^N`, where `N` is the number of
+  bits per symbol.
 
 ### Required methods
 Every subtype `A` of `Alphabet` must implement:
 * `Base.eltype(::Type{A})::Type{S}` for some eltype `S`, which must be a `BioSymbol`.
 * `symbols(::A)::Tuple{Vararg{S}}`. This gives tuples of all symbols in the set of `A`,
   which must not be empty.
-* `tryencode(::A, ::S)::Union{Nothing, E}` encodes a symbol to an internal data
-  eltype `E`, or returns `nothing` if the symbol is not in the alphabet.
-* `decode(::A, ::E)::S` decodes an internal data eltype `E` to a symbol `S`.
+* `tryencode(::A, ::S)::Union{Nothing, UInt}` encodes a symbol to its code,
+  or returns `nothing` if the symbol is not in the alphabet.
+* `decode(::A, ::UInt)::S` decodes a code to a symbol `S`. Uninitialized sequences can
+  contain any code below `2^N`. For codes that do not belong to a symbol, `decode` may
+  throw or return any value of type `S`, but the behaviour must not be undefined.
 * Except for `eltype`, which must follow `Base` conventions, all functions operating
   on `Alphabet` should operate on instances of the alphabet, not the type.
 
-If you want interoperation with existing subtypes of `BioSequence`,
-the encoded representation `E` must be of type `UInt`, and you must also implement:
+If you want interoperation with existing subtypes of `BioSequence`, you must also implement:
 * `BitsPerSymbol(::A)::BitsPerSymbol{N}`, where `N` must be zero
   or a power of two in [1, 2, 4, 8, 16, 32] (or 64 on 64-bit systems).
 
@@ -130,17 +133,21 @@ function Base.showerror(io::IO, err::EncodeError{A}) where {A}
         repr(val) * " (Char '" * Char(val) * "')"
     elseif val isa Union{AbstractString, AbstractChar}
         repr(val)
+    elseif val isa BioSymbol && !isvalid(val)
+        # Invalid symbols cannot be printed, only shown
+        repr(val)
     else
-        string(err.val)
+        string(val)
     end
     print(io, "cannot encode " * char_repr * " in ", A)
     return isnothing(err.index) || print(io, " at index ", err.index)
 end
 
 """
-    decode(::Alphabet, x::E)
+    decode(::Alphabet, x::UInt)
 
-Decode internal representation `E` to a `BioSymbol` using an `Alphabet`.
+Decode the code `x` to a `BioSymbol` using an `Alphabet`. If `x` is not the code of
+a symbol in the alphabet, this may throw or return an arbitrary symbol.
 """
 function decode end
 

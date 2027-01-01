@@ -8,13 +8,13 @@ BioSequences.tryencode(::HighBitDNA, x::DNA) = x == DNA_A ? UInt(128) : x == DNA
 BioSequences.decode(::HighBitDNA, x::UInt) = x == 128 ? DNA_A : DNA_C
 BioSequences.tryencode_ascii(::HighBitDNA, b::UInt8) = b == 0x41 ? UInt(128) : b == 0x43 ? UInt(129) : nothing
 
+# Stores codes as another type than UInt
 struct ByteSeq <: BioSequence{DNAAlphabet{2}}
     codes::Vector{UInt8}
 end
 Base.length(x::ByteSeq) = length(x.codes)
-BioSequences.encoded_data_eltype(::Type{ByteSeq}) = UInt8
-BioSequences.extract_encoded_element(x::ByteSeq, i::Integer) = x.codes[i]
-Base.setindex!(x::ByteSeq, v, i::Integer) = x.codes[i] = BioSequences.encode(Alphabet(x), convert(DNA, v))
+BioSequences.extract_encoded_element(x::ByteSeq, i::Integer) = UInt(x.codes[i])
+BioSequences.encoded_setindex!(x::ByteSeq, code::UInt, i::Integer) = x.codes[i] = code
 
 @testset "Recoding schemes" begin
     B = BioSequences
@@ -25,7 +25,7 @@ Base.setindex!(x::ByteSeq, v, i::Integer) = x.codes[i] = BioSequences.encode(Alp
     @test @inferred(B.RecodingScheme(a, LongSequence{SparseDNA{2}})) === B.GenericRecoding()
     @test @inferred(B.RecodingScheme(SparseDNA{2}(), LongSequence{SparseDNA{2}})) === B.Copyable()
     @test @inferred(B.RecodingScheme(a, Test.GenericString)) === B.GenericRecoding()
-    @test @inferred(B.RecodingScheme(a, ByteSeq)) === B.GenericRecoding()
+    @test @inferred(B.RecodingScheme(a, ByteSeq)) === B.Copyable()
     bytes = ByteSeq(zeros(UInt8, 4))
     @test copy!(bytes, dna"ACGT") === bytes
     @test_throws DimensionMismatch copy!(bytes, dna"AC")
