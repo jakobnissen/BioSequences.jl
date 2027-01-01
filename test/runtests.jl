@@ -4,7 +4,6 @@ using Test
 
 using Random
 using StableRNGs
-using LinearAlgebra: normalize
 using BioSymbols
 using BioSequences
 using MemoryViews: MemoryView, MutableMemoryView, ImmutableMemoryView
@@ -37,12 +36,6 @@ end
         @test !applicable(constructor, fields...)
         @test !applicable(typeof(value), fields...)
     end
-    matrix = zeros(4, 2)
-    @test !applicable(PFM{DNA, Float64}, matrix)
-    @test !applicable(PWM{DNA, Float64}, matrix)
-    pwm = PWM{DNA}(matrix)
-    query = PWMSearchQuery(pwm, 1.0)
-    @test !applicable(typeof(query), pwm, 1.0)
 end
 
 # Test utils not dependent on BioSymbols
@@ -86,7 +79,6 @@ include("counting.jl")
     include("search/ExactSearchQuery.jl")
     include("search/ApproximateSearchQuery.jl")
     include("search/regex.jl")
-    include("search/pwm.jl")
 end
 
 end

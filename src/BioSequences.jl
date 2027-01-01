@@ -187,12 +187,7 @@ export
 
     # Search
     ExactSearchQuery,
-    ApproximateSearchQuery,
-    PFM,
-    PWM,
-    PWMSearchQuery,
-    maxscore,
-    scoreat
+    ApproximateSearchQuery
 
 public encode, tryencode, decode, BitsPerSymbol, bits_per_symbol, iscomplete, EncodeError
 public extract_encoded_element, encoded_setindex!
@@ -233,7 +228,6 @@ include("geneticcode.jl")
 include("search/ExactSearchQuery.jl")
 include("search/ApproxSearchQuery.jl")
 include("search/re.jl")
-include("search/pwm.jl")
 
 
 struct Search{Q, I}
@@ -278,7 +272,7 @@ The default value for the keyword argument `overlap` is `true`.
 
 The `pattern` can be a `BioSymbol` or a search query.
 
-See also [`ExactSearchQuery`](@ref), [`ApproximateSearchQuery`](@ref), [`PWMSearchQuery`](@ref).
+See also [`ExactSearchQuery`](@ref), [`ApproximateSearchQuery`](@ref).
 
 # Examples
 ```jldoctest

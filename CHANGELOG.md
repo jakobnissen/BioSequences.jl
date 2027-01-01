@@ -73,6 +73,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 * Remove `seqmatrix`. Use `stack(seqs)` instead of `seqmatrix(seqs, :seq)`, and
   `stack(seqs; dims=1)` instead of `seqmatrix(seqs, :site)`.
 * Remove `majorityvote`. It has no direct replacement.
+* Remove position frequency and weight matrices: `PFM`, `PWM`, `PWMSearchQuery`, `maxscore`
+  and `scoreat`. They have no direct replacement in this package.
 * Require Julia 1.14 or later.
 
 ## [3.5.0]
