@@ -89,11 +89,11 @@ TTACG
 """
 function Base.prepend!(seq::ResizableSeq, other)
     # If other is seq itself, input keeps referring to the old content.
-    scheme, input = prepare_source(Alphabet(seq), other)
+    input = EncodedSource(Alphabet(seq), other)
     n = length(input)
     iszero(n) && return seq
     grow_front!(seq, n)
-    copy_encoded!(scheme, view(seq, 1:n), input)
+    copy_encoded!(view(seq, 1:n), input)
     return seq
 end
 

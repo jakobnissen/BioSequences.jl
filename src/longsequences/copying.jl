@@ -21,7 +21,10 @@ end
 
 snapshot_source(x::LongSubSeq) = view(copy(x), :)
 
-function try_copy_encoded!(::Copyable, dst::FixedSeq, src::FixedSeq)
+function try_copy_encoded!(
+        dst::FixedSeq{A}, source::EncodedSource{Copyable, A, <:FixedSeq}
+    )::Union{Nothing, Int} where {A}
+    src = source.data
     N = length(dst)
     overlapping = overlaps(dst, src)
     if overlapping && first(bitspan(dst)) > first(bitspan(src))
@@ -102,31 +105,33 @@ end
 
 # Pack the codes of src[i:i+n-1] in a word. Also return the index of the first
 # element that cannot be encoded, or nothing.
-@inline function encode_chunk(scheme, A, src, i, n)
+@inline function encode_chunk(src::EncodedSource, i, n)
     word = zero(UInt64)
+    b = bits_per_symbol(Alphabet(src))
     for k in 0:(n - 1)
-        code = tryrecode_at(scheme, A, src, i + k)
+        code = trycode(src, i + k)
         isnothing(code) && return word, i + k
-        word |= UInt64(code) << (k * bits_per_symbol(A))
+        word |= UInt64(code) << (k * b)
     end
     return word, nothing
 end
 
 # Check once per word instead of once per byte so the loop can vectorize.
-@inline function encode_chunk(::AsciiEncode, A, src, i, n)
+@inline function encode_chunk(src::EncodedSource{AsciiEncode}, i, n)
+    A = Alphabet(src)
     word = zero(UInt64)
     invalid = 0x00
     @inbounds for k in 0:(n - 1)
-        code, failed = ascii_code(A, src[i + k])
+        code, failed = ascii_code(A, src.data[i + k])
         invalid |= failed
         word |= UInt64(code) << (k * bits_per_symbol(A))
     end
-    return word, iszero(invalid) ? nothing : first_invalid_byte(A, src, i)
+    return word, iszero(invalid) ? nothing : first_invalid_byte(src, i)
 end
 
 # Only call this if there is an invalid byte at or after index i.
-@noinline function first_invalid_byte(A, src, i)
-    while iszero(last(ascii_code(A, src[i])))
+@noinline function first_invalid_byte(src::EncodedSource{AsciiEncode}, i)
+    while iszero(last(ascii_code(Alphabet(src), src.data[i])))
         i += 1
     end
     return i
@@ -138,50 +143,52 @@ end
 end
 
 function try_copy_encoded!(
-        scheme::RecodingScheme, dst::FixedSeq, src::Union{AbstractVector, BioSequence}
-    )::Union{Nothing, Int}
+        dst::FixedSeq{A}, src::EncodedSource{<:Any, A, <:Union{AbstractVector, BioSequence}}
+    )::Union{Nothing, Int} where {A}
     b = bits_per_symbol(dst)
     n = length(dst)
     i = firstindex(src)
     j = 1
     if !iszero(offset(dst)) && n > 0
         head = min(n, div(64 - offset(dst), b))
-        word, bad = encode_chunk(scheme, Alphabet(dst), src, i, head)
+        word, bad = encode_chunk(src, i, head)
         isnothing(bad) || return bad
         write_partial!(dst, j, word, offset(dst), head * b)
         i += head
         j += 1
         n -= head
     end
-    return write_remainder!(scheme, dst, j, src, i, n)
+    return write_remainder!(dst, j, src, i, n)
 end
 
 # Write src[i:i+n-1] to dst, starting at the first bit of word j.
-function write_remainder!(scheme, dst, j, src, i, n)
+function write_remainder!(dst, j, src::EncodedSource, i, n)
     width = symbols_per_data_element(dst)
     words, tail = divrem(n, width)
     for _ in 1:words
-        word, bad = encode_chunk(scheme, Alphabet(dst), src, i, width)
+        word, bad = encode_chunk(src, i, width)
         isnothing(bad) || return bad
         @inbounds dst.data[j] = word
         i += width
         j += 1
     end
     if tail > 0
-        word, bad = encode_chunk(scheme, Alphabet(dst), src, i, tail)
+        word, bad = encode_chunk(src, i, tail)
         isnothing(bad) || return bad
         write_partial!(dst, j, word, 0, tail * bits_per_symbol(dst))
     end
     return nothing
 end
 
-function write_remainder!(scheme::Union{TwoToFour, FourToTwo}, dst, j, src::FixedSeq, i, n)
+function write_remainder!(
+        dst, j, src::EncodedSource{R, <:Any, <:FixedSeq}, i, n
+    ) where {R <: Union{TwoToFour, FourToTwo}}
     iszero(n) && return nothing
-    rest = i == 1 ? src : view(src, i:length(src))
-    if scheme isa FourToTwo && count(iscertain, rest) != n
+    rest = i == 1 ? src.data : view(src.data, i:length(src))
+    if R === FourToTwo && count(iscertain, rest) != n
         return findfirst(!iscertain, rest)::Int + i - 1
     end
-    write_chunks!(scheme, dst, j, rest)
+    write_chunks!(R(), dst, j, rest)
     return nothing
 end
 

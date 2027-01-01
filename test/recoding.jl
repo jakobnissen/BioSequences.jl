@@ -57,6 +57,59 @@ BioSequences.encoded_setindex!(x::ByteSeq, code::UInt, i::Integer) = x.codes[i] 
     end
 end
 
+@testset "Encoded sources" begin
+    B = BioSequences
+    A = DNAAlphabet{2}()
+    function read_codes(x)
+        result = Union{Nothing, UInt}[]
+        i = firstindex(x)
+        for _ in 1:length(x)
+            push!(result, B.trycode(x, i))
+            i = nextind(x, i)
+        end
+        return result
+    end
+    txt = "CANGT"
+    codes = [0x01, 0x00, nothing, 0x02, 0x03]
+    for (src, R) in (
+            (txt, B.AsciiEncode), (SubString("A" * txt, 2), B.AsciiEncode),
+            (StringView(collect(codeunits(txt))), B.AsciiEncode),
+            (Test.GenericString(txt), B.GenericRecoding), (collect(txt), B.GenericRecoding),
+            (LongDNA{4}(txt), B.FourToTwo), (view(LongDNA{4}("A" * txt), 2:6), B.FourToTwo),
+            (ResizableSeq(LongDNA{4}(txt)), B.FourToTwo),
+        )
+        x = @inferred B.EncodedSource(A, src)
+        @test x isa B.EncodedSource{R, DNAAlphabet{2}}
+        @test Alphabet(x) === A
+        @test length(x) == 5
+        @test read_codes(x) == codes
+        @test B.source_index(x, 3) == 3
+
+        x = @inferred B.EncodedSource(A, src, 2, 3)
+        @test x isa B.EncodedSource{R, DNAAlphabet{2}}
+        @test length(x) == 3
+        @test read_codes(x) == codes[2:4]
+        @test B.source_index(x, 2) == 3
+        @test isempty(read_codes(B.EncodedSource(A, src, typemin(Int), 0)))
+        @test_throws BoundsError B.EncodedSource(A, src, 4, 3)
+        @test_throws BoundsError B.EncodedSource(A, src, 0, 1)
+    end
+    for (dst, src) in ((DNAAlphabet{4}(), rna"CAGU"), (DNAAlphabet{4}(), LongRNA{2}("CAGU")), (A, SimpleSeq("CAGU")))
+        x = B.EncodedSource(dst, src)
+        @test read_codes(x) == [B.encode(dst, s) for s in (DNA_C, DNA_A, DNA_G, DNA_T)]
+    end
+    # Indices of strings with multibyte characters are not consecutive
+    x = B.EncodedSource(AminoAcidAlphabet(), Test.GenericString("πAC"), 3, 2)
+    @test read_codes(x) == [B.encode(AminoAcidAlphabet(), s) for s in (AA_A, AA_C)]
+    @test B.source_index(x, 1) == 3
+    @test_throws ArgumentError B.EncodedSource(A, b"AC")
+    # Later resizing does not change what is read
+    r = ResizableSeq(dna"ACGT")
+    x = B.EncodedSource(A, r)
+    resize!(r, 2)
+    @test read_codes(x) == 0:3
+end
+
 @testset "Symbol conversion and encoding errors" begin
     D = LongDNA{2}
     # '!' cannot convert to DNA. 'N' is DNA but cannot be encoded in two bits.

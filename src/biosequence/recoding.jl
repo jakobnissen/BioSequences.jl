@@ -1,7 +1,7 @@
 # Recoding turns the elements of a source into codes of a destination alphabet.
 # All construction and copying from sequences, vectors and strings uses it:
-# 1. prepare_source (copying.jl) picks a RecodingScheme from the destination
-#    alphabet and source type, and unwraps the source to what the scheme reads.
+# 1. EncodedSource picks a RecodingScheme from the destination alphabet and source
+#    type, and unwraps the source to what the scheme reads.
 # 2. try_copy_encoded! writes the codes. Packed sequences have fast methods in
 #    longsequences/copying.jl. All others use the scalar loop in this file.
 # 3. The caller throws an EncodeError if an element could not be encoded.
@@ -57,35 +57,96 @@ function RecodingScheme(dst::Alphabet, ::Type{S}) where {S}
     return GenericRecoding()
 end
 
+"""
+    EncodedSource(A::Alphabet, src)
+    EncodedSource(A::Alphabet, src, start::Integer, n::Integer)
+
+Private reader of the elements of `src` as codes of the destination alphabet `A`.
+The second method reads only the `n` elements beginning at index `start`, and checks bounds.
+For strings, `start` is a string index.
+
+* `length(x)` is the number of codes, if all elements can be encoded.
+* `trycode(x, i)` is the code of the element at index `i`, or `nothing` if it cannot be
+  encoded. It is not bounds checked. The indices are those of `x.data`, so begin at
+  `firstindex(x)`, and advance with `nextind(x, i)`. Only the indices of strings read with
+  `GenericRecoding` are not consecutive.
+* `source_index(x, i)` is the index in `src` of the same element.
+
+The `RecodingScheme` `R` and the type `S` of the unwrapped source are type parameters, so
+kernels can dispatch on them to read many elements at once from `x.data`. They must agree
+with `trycode`.
+
+The source is not copied. If `src` is a `ResizableSeq`, resizing it later does not change
+which symbols are read. Use `pin_source` to get the same for other sequences.
+"""
+struct EncodedSource{R <: RecodingScheme, A <: Alphabet, S}
+    data::S
+    # Add this to an index of data to get the index in the source the user passed
+    index_offset::Int
+
+    global function new_encodedsource(::R, ::A, data::S, index_offset::Int) where {R <: RecodingScheme, A <: Alphabet, S}
+        return new{R, A, S}(data, index_offset)
+    end
+end
+
+EncodedSource(A::Alphabet, src) = encoded_source(A, src, 0)
+
+function EncodedSource(A::Alphabet, src, start::Integer, n::Integer)
+    if RecodingScheme(A, typeof(src)) isa AsciiEncode
+        bytes = codeunits(src)
+        iszero(n) && return new_encodedsource(AsciiEncode(), A, view(bytes, 1:0), 0)
+        check_string_start(src, start, n)
+        # Every successfully encoded byte is one complete character.
+        stop = Int(start) + (Int(n) - 1)
+        return new_encodedsource(AsciiEncode(), A, view(bytes, Int(start):stop), Int(start) - 1)
+    end
+    data = checked_region(src, start, n)
+    return encoded_source(A, data, iszero(n) ? 0 : Int(start) - 1)
+end
+
+function encoded_source(A::Alphabet, src, index_offset::Int)
+    src isa AbstractVector{UInt8} && throw(ArgumentError("wrap bytes in StringView(bytes)"))
+    scheme = RecodingScheme(A, typeof(src))
+    data = scheme isa AsciiEncode ? codeunits(src) : normalize_resizable_seq(src)
+    return new_encodedsource(scheme, A, data, index_offset)
+end
+
+# Replace the data with an object of the same content and indices.
+function with_data(x::EncodedSource{R, A}, data) where {R, A}
+    return new_encodedsource(R(), A(), data, x.index_offset)
+end
+
+Alphabet(::EncodedSource{R, A}) where {R, A} = A()
+Base.length(x::EncodedSource) = length(x.data)
+Base.firstindex(x::EncodedSource) = firstindex(x.data)
+Base.nextind(x::EncodedSource, i::Int) = nextind(x.data, i)
+source_index(x::EncodedSource, i::Int) = i + x.index_offset
+
 # Encode anything convertible to a symbol of A. This is the slow path that works
-# for all sources, including iterators that tryrecode_at cannot index.
+# for all sources, including iterators that EncodedSource cannot index.
 @inline tryrecode_symbol(A, x) = tryencode(A, convert(eltype(typeof(A)), x))
 
-# The definition of each scheme: the destination code of the single element
-# src[i], or nothing if it cannot be encoded. Any kernel can fall back to this,
-# and the kernels that process whole words must agree with it.
-@inline tryrecode_at(::GenericRecoding, A, src, i) = tryrecode_symbol(A, @inbounds src[i])
-@inline tryrecode_at(::Copyable, _, src, i) = extract_encoded_element(src, i)
-@inline tryrecode_at(::TwoToFour, _, src, i) = one(UInt) << extract_encoded_element(src, i)
-@inline tryrecode_at(::AsciiEncode, A, src, i) = tryencode_ascii(A, @inbounds src[i])
+# These methods define each scheme. Any kernel can fall back to them.
+@inline trycode(x::EncodedSource{GenericRecoding}, i) = tryrecode_symbol(Alphabet(x), @inbounds x.data[i])
+@inline trycode(x::EncodedSource{Copyable}, i) = extract_encoded_element(x.data, i)
+@inline trycode(x::EncodedSource{TwoToFour}, i) = one(UInt) << extract_encoded_element(x.data, i)
+@inline trycode(x::EncodedSource{AsciiEncode}, i) = tryencode_ascii(Alphabet(x), @inbounds x.data[i])
 
-@inline function tryrecode_at(::FourToTwo, _, src, i)
-    code = extract_encoded_element(src, i)
+@inline function trycode(x::EncodedSource{FourToTwo}, i)
+    code = extract_encoded_element(x.data, i)
     return isone(count_ones(code)) ? UInt(trailing_zeros(code)) : nothing
 end
 
 # Kernels return the index in src of the first element that cannot be encoded,
-# or nothing on success. The caller knows how src relates to the user's input,
-# so it translates the index and throws. Conversion to the symbol type can
+# or nothing on success. The caller throws. Conversion to the symbol type can
 # still throw directly.
 # Both regions are bounded and equally long. Kernels must handle overlap between
 # them, as if src was read before the first write.
-function try_copy_encoded!(scheme::RecodingScheme, dst::BioSequence, src)::Union{Nothing, Int}
-    A = Alphabet(dst)
+function try_copy_encoded!(dst::BioSequence{A}, src::EncodedSource{<:Any, A})::Union{Nothing, Int} where {A}
     src = unalias(dst, src)
     i = firstindex(src)
     for j in eachindex(dst)
-        code = tryrecode_at(scheme, A, src, i)
+        code = trycode(src, i)
         isnothing(code) && return i
         encoded_setindex!(dst, code, j)
         i = nextind(src, i)
@@ -93,16 +154,14 @@ function try_copy_encoded!(scheme::RecodingScheme, dst::BioSequence, src)::Union
     return nothing
 end
 
-# Report the failure of a kernel. The offset translates i to an index in the
-# source the user passed, when the kernel only saw a region of it.
-@noinline function throw_encode_error(A, src, i, index_offset)
-    throw(EncodeError(A, src[i], i + index_offset))
+# Report the failure of a kernel at index i of src.
+@noinline function throw_encode_error(src::EncodedSource, i::Int)
+    throw(EncodeError(Alphabet(src), src.data[i], source_index(src, i)))
 end
 
-# Throwing version of try_copy_encoded!, like encode is to tryencode. Use it when
-# indices in input match those in the user's source.
-function copy_encoded!(scheme, dst, input)
-    bad = try_copy_encoded!(scheme, dst, input)
-    isnothing(bad) || throw_encode_error(Alphabet(dst), input, bad, 0)
+# Throwing version of try_copy_encoded!, like encode is to tryencode.
+function copy_encoded!(dst::BioSequence, src::EncodedSource)
+    bad = try_copy_encoded!(dst, src)
+    isnothing(bad) || throw_encode_error(src, bad)
     return nothing
 end

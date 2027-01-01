@@ -14,15 +14,6 @@ Normalize the destination after resizing it.
 # with a known length use the streaming constructor.
 const RecodingSource = Union{BioSequence, AbstractVector, AbstractString}
 
-# Select the scheme before changing the source representation. The returned
-# pair travels together to copy_encoded!. length(input) is the number of
-# destination symbols on success. Only AsciiEncode consumes UTF-8 bytes.
-function prepare_source(A, src)
-    src isa AbstractVector{UInt8} && throw(ArgumentError("wrap bytes in StringView(bytes)"))
-    scheme = RecodingScheme(A, typeof(src))
-    return scheme, scheme isa AsciiEncode ? codeunits(src) : normalize_resizable_seq(src)
-end
-
 # Overlap handling
 # ----------------
 # Mutating functions should not return garbage when a source overlaps the symbols
@@ -51,11 +42,13 @@ end
 # The snapshot has the same type as the input, so unalias is inferrable.
 snapshot_source(src) = copy(src)
 unalias(written, src) = overlaps(written, src) ? snapshot_source(src) : src
+unalias(written, src::EncodedSource) = with_data(src, unalias(written, src.data))
 
 # Fix the range of a source, so that it keeps referring to the same symbols if it is
 # the sequence being resized. Resizing does not overwrite existing symbols.
 pin_source(x) = x
 pin_source(x::BioSequence) = region(x, 1:length(x))
+pin_source(x::EncodedSource) = with_data(x, pin_source(x.data))
 
 """
     copy!(dst::BioSequence, src)
@@ -70,9 +63,9 @@ Encoding errors can leave a partial result.
 """
 function Base.copy!(dst::BioSequence, src::RecodingSource)
     dst === src && return dst
-    scheme, input = prepare_source(Alphabet(dst), src)
+    input = EncodedSource(Alphabet(dst), src)
     fit_length!(dst, length(input))
-    copy_encoded!(scheme, normalize_resizable_seq(dst), input)
+    copy_encoded!(normalize_resizable_seq(dst), input)
     return dst
 end
 
@@ -90,8 +83,8 @@ Encoding errors can leave a partial result.
 function Base.copyto!(dst::BioSequence, src::RecodingSource)
     dst === src && return dst
     dst_region = normalize_resizable_seq(dst)
-    scheme, input = prepare_source(Alphabet(dst), src)
-    copy_encoded!(scheme, region(dst_region, Base.OneTo(length(input))), input)
+    input = EncodedSource(Alphabet(dst), src)
+    copy_encoded!(region(dst_region, Base.OneTo(length(input))), input)
     return dst
 end
 
@@ -118,27 +111,13 @@ AACGTG
 function Base.copyto!(dst::BioSequence, doff::Integer, src::RecodingSource, soff::Integer, n::Integer)
     n < 0 && throw(ArgumentError("negative copy length"))
     target = checked_region(dst, doff, n)
-    A = Alphabet(dst)
-    scheme, input = prepare_region(A, src, soff, n)
-    bad = try_copy_encoded!(scheme, target, input)
+    input = EncodedSource(Alphabet(dst), src, soff, n)
+    bad = try_copy_encoded!(target, input)
     if !isnothing(bad)
-        # prepare_region counts bytes for ASCII encoding. With multibyte
+        # EncodedSource counts bytes for ASCII encoding. With multibyte
         # characters the string may contain fewer than n characters.
         src isa AbstractString && checked_region(src, soff, n)
-        throw_encode_error(A, input, bad, Int(soff) - 1)
+        throw_encode_error(input, bad)
     end
     return dst
-end
-
-# Like prepare_source for n symbols starting at src[start]. Index 1 of the
-# returned input is index start of src.
-function prepare_region(A, src, start, n)
-    if RecodingScheme(A, typeof(src)) isa AsciiEncode
-        bytes = codeunits(src)
-        iszero(n) && return AsciiEncode(), view(bytes, 1:0)
-        check_string_start(src, start, n)
-        # Every successfully encoded byte is one complete character.
-        return AsciiEncode(), view(bytes, Int(start):(Int(start) + (Int(n) - 1)))
-    end
-    return prepare_source(A, checked_region(src, start, n))
 end

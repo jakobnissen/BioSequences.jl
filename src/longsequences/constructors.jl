@@ -162,9 +162,9 @@ LongSequence(seq::BioSequence{A}) where {A} = LongSequence{A}(seq)
 ResizableSeq(seq::BioSequence{A}) where {A} = ResizableSeq{A}(seq)
 
 function (::Type{T})(src::RecodingSource) where {A, T <: OwnedSeq{A}}
-    scheme, input = prepare_source(A(), src)
+    input = EncodedSource(A(), src)
     dst = T(undef, length(input))
-    copy_encoded!(scheme, normalize_resizable_seq(dst), input)
+    copy_encoded!(normalize_resizable_seq(dst), input)
     return dst
 end
 

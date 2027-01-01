@@ -98,14 +98,13 @@ function spliceinto!(seq::BioSequence, i::Integer, x)
     i == oldlen + 1 && return append!(seq, x)
     @boundscheck checkbounds(seq, i)
     # Prepare x first, so an unsupported source is rejected before resizing.
-    scheme, input = prepare_source(Alphabet(seq), x)
-    input = pin_source(input)
+    input = pin_source(EncodedSource(Alphabet(seq), x))
     n = length(input)
     resize!(seq, oldlen + n)
     tail = region(seq, (i + n):length(seq))
     input = unalias(tail, input)
     copyto!(tail, region(seq, i:oldlen))
-    copy_encoded!(scheme, region(seq, i:(i + n - 1)), input)
+    copy_encoded!(region(seq, i:(i + n - 1)), input)
     return seq
 end
 
@@ -137,8 +136,7 @@ function spliceinto!(seq::BioSequence, span::UnitRange, x)
     isempty(span) && throw(ArgumentError("span cannot be empty"))
     @boundscheck checkbounds(seq, span)
     oldlen = length(seq)
-    scheme, input = prepare_source(Alphabet(seq), x)
-    input = pin_source(input)
+    input = pin_source(EncodedSource(Alphabet(seq), x))
     xlen = length(input)
     stop = first(span) + xlen - 1
     length(span) == xlen || check_resizable(seq)
@@ -152,7 +150,7 @@ function spliceinto!(seq::BioSequence, span::UnitRange, x)
         input = unalias(region(seq, (stop + 1):oldlen), input)
         deleteat!(seq, (stop + 1):last(span))
     end
-    copy_encoded!(scheme, region(seq, first(span):stop), input)
+    copy_encoded!(region(seq, first(span):stop), input)
     return seq
 end
 
@@ -201,10 +199,9 @@ Modifies and returns `seq`.
 function Base.append!(seq::BioSequence, other)
     check_resizable(seq)
     start = length(seq) + 1
-    scheme, input = prepare_source(Alphabet(seq), other)
-    input = pin_source(input)
+    input = pin_source(EncodedSource(Alphabet(seq), other))
     resize!(seq, length(seq) + length(input))
-    copy_encoded!(scheme, region(seq, start:length(seq)), input)
+    copy_encoded!(region(seq, start:length(seq)), input)
     return seq
 end
 
