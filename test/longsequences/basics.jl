@@ -440,3 +440,98 @@ end
     print(buf, LongSequence{ReducedAAAlphabet}("AGTDNWLE"))
     @test String(take!(buf)) == "AGTDNWLE"
 end
+
+@testset "From raw words" begin
+    from_raw_words = BioSequences.from_raw_words
+
+    # The first symbol is in the lowest bits
+    @test from_raw_words(LongDNA{2}, UInt64[0b11100100], 4) == dna"ACGT"
+    @test from_raw_words(LongDNA{4}, UInt64[0x8421], 4) == dna"ACGT"
+
+    for (A, str) in [
+                (DNAAlphabet{2}, random_dna(70, [0.25, 0.25, 0.25, 0.25])),
+                (RNAAlphabet{4}, random_rna(70)),
+                (AminoAcidAlphabet, random_aa(70)),
+            ],
+            S in (LongSequence, ResizableSeq), n in (0, 1, 31, 32, 33, 64, 70)
+
+        N = BioSequences.bits_per_symbol(A())
+        ref = LongSequence{A}(str[1:n])
+        # Unused bits and excess words must not matter
+        words = fill(typemax(UInt64), cld(n * N, 64) + 1)
+        for i in 1:n
+            word, off = fldmod((i - 1) * N, 64)
+            code = UInt64(BioSequences.encode(A(), ref[i]))
+            mask = (UInt64(1) << N - 1) << off
+            words[word + 1] = (words[word + 1] & ~mask) | (code << off)
+        end
+        seq = @inferred from_raw_words(S{A}, words, n)
+        @test seq isa S{A}
+        @test length(seq) == n
+        @test seq == ref
+        @test hash(seq) == hash(ref)
+        @test String(seq) == str[1:n]
+    end
+
+    # The input is aliased, also when it does not begin at the start of its memory
+    words = zeros(UInt64, 4)
+    for input in (words, view(words, 2:3), MemoryView(words)[2:3])
+        fill!(words, 0)
+        seq = from_raw_words(LongDNA{2}, input, 33)
+        seq[33] = DNA_T
+        @test input[2] == 3
+        @test count(!iszero, words) == 1
+    end
+    @test from_raw_words(LongDNA{2}, Memory{UInt64}(undef, 2), 64) isa LongDNA{2}
+
+    # Growing within and beyond the existing storage
+    seq = from_raw_words(ResizableSeq{DNAAlphabet{4}}, UInt64[0x8421], 4)
+    append!(seq, dna"TTAAGGCCTTAAGG")
+    pushfirst!(seq, DNA_N)
+    @test seq == dna"NACGTTTAAGGCCTTAAGG"
+
+    for T in (LongDNA{4}, ResizableSeq{DNAAlphabet{4}})
+        @test isempty(from_raw_words(T, UInt64[], 0))
+        @test length(from_raw_words(T, zeros(UInt64, 1), 16)) == 16
+        @test_throws ArgumentError from_raw_words(T, zeros(UInt64, 1), 17)
+        @test_throws ArgumentError from_raw_words(T, UInt64[], 1)
+        @test_throws ArgumentError from_raw_words(T, zeros(UInt64, 1), typemax(Int))
+        @test_throws ArgumentError from_raw_words(T, zeros(UInt64, 1), -1)
+        # Wrong element type, and immutable memory
+        @test_throws MethodError from_raw_words(T, zeros(Int64, 1), 1)
+        @test_throws MethodError from_raw_words(T, ImmutableMemoryView(zeros(UInt64, 1)), 1)
+    end
+end
+
+@testset "To raw words" begin
+    (; from_raw_words, to_raw_words, bits_per_symbol) = BioSequences
+
+    for (A, str) in [
+                (DNAAlphabet{2}, random_dna(70, [0.25, 0.25, 0.25, 0.25])),
+                (RNAAlphabet{4}, random_rna(70)),
+                (AminoAcidAlphabet, random_aa(70)),
+            ], n in (0, 1, 31, 32, 33, 64, 70)
+
+        seq = LongSequence{A}(str[1:n])
+        words = @inferred to_raw_words(seq)
+        @test words isa MutableMemoryView{UInt64}
+        @test length(words) == cld(n * bits_per_symbol(A()), 64)
+        @test from_raw_words(typeof(seq), words, n) == seq
+        @test from_raw_words(typeof(seq), copy(words), n) == seq
+    end
+
+    # The result aliases the sequence
+    seq = dna"AAAA"
+    to_raw_words(seq)[1] = 0x8421
+    @test seq == dna"ACGT"
+
+    # Excess storage is not included, and unused bits are left alone
+    storage = fill(typemax(UInt64), 3)
+    seq = from_raw_words(LongDNA{2}, storage, 33)
+    @test length(to_raw_words(seq)) == 2
+    @test all(==(typemax(UInt64)), storage)
+
+    # These may have a bit offset
+    @test_throws MethodError to_raw_words(view(dna"ACGT", 2:3))
+    @test_throws MethodError to_raw_words(ResizableSeq(dna"ACGT"))
+end

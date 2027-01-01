@@ -138,6 +138,22 @@ true
 ```
 
 
+### From encoded data
+
+If the symbols are already encoded, a sequence can be created directly from the
+encoded words without copying them:
+
+```@docs
+BioSequences.from_raw_words
+```
+
+Use `to_raw_words` to get the encoded words of an existing `LongSequence`:
+
+```@docs
+BioSequences.to_raw_words
+BioSequences.bits_per_symbol
+```
+
 ## Conversion of sequence types
 
 Call a `LongSequence` or `ResizableSeq` constructor to create an independent sequence.

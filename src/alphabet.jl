@@ -50,7 +50,19 @@ If you want interoperation with existing subtypes of `BioSequence`, you must als
 abstract type Alphabet end
 
 """
-The number of bits required to represent a packed symbol encoding in a vector of bits.
+    bits_per_symbol(A::Alphabet) -> Int
+
+The number of bits used to store each encoded symbol of the alphabet `A`.
+Alphabets define this by implementing [`BitsPerSymbol`](@ref), not this function.
+
+# Examples
+```jldoctest
+julia> BioSequences.bits_per_symbol(DNAAlphabet{2}())
+2
+
+julia> BioSequences.bits_per_symbol(AminoAcidAlphabet())
+8
+```
 """
 bits_per_symbol(A::Alphabet) = bits_per_symbol(BitsPerSymbol(A))
 Base.length(A::Alphabet) = length(symbols(A))
@@ -66,7 +78,21 @@ See also: [`Alphabet`](@ref)
 struct BitsPerSymbol{N} end
 bits_per_symbol(::BitsPerSymbol{N}) where {N} = N
 
-"Compute whether all bitpatterns represent valid symbols for an alphabet"
+"""
+    iscomplete(A::Alphabet) -> Bool
+
+Return whether every code of [`bits_per_symbol(A)`](@ref bits_per_symbol) bits represents
+a symbol in the alphabet `A`. If so, arbitrary bits can be decoded to valid symbols.
+
+# Examples
+```jldoctest
+julia> BioSequences.iscomplete(DNAAlphabet{2}())
+true
+
+julia> BioSequences.iscomplete(AminoAcidAlphabet())
+false
+```
+"""
 iscomplete(A::Alphabet) = length(symbols(A)) == 1 << bits_per_symbol(A)
 
 ## Encoders & Decoders

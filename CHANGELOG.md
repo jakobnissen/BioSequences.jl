@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ## [4.0.0]
 * Wrap byte vectors with `StringView` from Base for construction,
   copying and alphabet detection, for example `LongDNA{4}(StringView(bytes))`.
+* Add the public function `BioSequences.from_raw_words`, which creates a `LongSequence` or
+  `ResizableSeq` from packed `UInt64` words without copying, and
+  `BioSequences.to_raw_words`, which gives the packed words of a `LongSequence`.
+* `BioSequences.bits_per_symbol` and `BioSequences.iscomplete` are now public for alphabets.
+* `count(iscertain, seq)` now includes `AA_Term`, in agreement with `iscertain(AA_Term)`
+  and `findall(iscertain, seq)`.
+* `gc_content(seq)` now calls `count(isGC, seq)`. Custom sequence types can implement this
+  `count` method to make both functions faster.
 * Remove constructors taking a source and a range. Pass a view instead, for example
   `LongDNA{2}(view(src, 5:9))` instead of `LongDNA{2}(src, 5:9)`.
 * Custom alphabets must now implement `BioSequences.tryencode`, which returns

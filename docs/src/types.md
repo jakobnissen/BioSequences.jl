@@ -61,6 +61,7 @@ BioSequences.tryencode
 BioSequences.encode
 BioSequences.decode
 BioSequences.BitsPerSymbol
+BioSequences.iscomplete
 BioSequences.EncodeError
 BioSequences.AlphabetCode
 BioSequences.AsciiAlphabet

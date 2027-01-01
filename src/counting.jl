@@ -1,30 +1,10 @@
-@inline function counter_2seq(tail::Function, body::Function, a::SeqOrView, b::SeqOrView)
-    # TODO: Remove these first lines at the API change
-    prefix = Base.OneTo(min(length(a), length(b)))
-    a, b = region(a, prefix), region(b, prefix)
-    (it, (ch1, ch2, rm)) = @inline iter_chunks(a, b)
-    y = @inline tail(ch1, ch2, rm)
-    for (a, b) in it
-        y += @inline body(a, b)
-    end
-    return y
-end
-
-@inline function counter_1seq(partial::Function, body::Function, seq::SeqOrView)
-    ((head, head_bits), (chunk_start, chunk_end), (tail, tail_bits)) = parts(seq)
-    y = @inline partial(head, head_bits) + @inline partial(tail, tail_bits)
-    data = seq.data
-    @inbounds for i in chunk_start:chunk_end
-        y += @inline body(data[i])
-    end
-    return y
-end
-
 """
     gc_content(seq::BioSequence) -> Float64
 
 Calculate GC content of `seq`, i.e. the number of symbols that are `DNA_C` or `DNA_G`
 divided by the length of the sequence.
+This is computed as `count(isGC, seq) / length(seq)`, so custom sequence types can
+make it faster by implementing `Base.count(::typeof(isGC), seq)`.
 
 # Examples
 ```jldoctest
@@ -35,8 +15,9 @@ julia> gc_content(rna"UAGCGA")
 0.5
 ```
 """
-gc_content(seq::NucleotideSeq) = _n_gc(seq) / length(seq)
-Base.count(::typeof(isGC), seq::NucleotideSeq) = _n_gc(seq)
+gc_content(seq::NucleotideSeq) = count(isGC, seq) / length(seq)
+Base.count(::typeof(isGC), seq::NucleotideSeq) = count_naive(isGC, seq)
+Base.count(::typeof(isGC), seq::StandardNucSeq) = count_matches(isGC, seq)
 
 # Aliases
 """
@@ -121,7 +102,9 @@ julia> n_gaps(dna"TC-AC-", dna"-CACG")
 """
 function n_gaps end
 
-Base.count(::typeof(isgap), seq::BioSequence) = _n_gaps(seq)
+Base.count(::typeof(isgap), seq::BioSequence) = count_naive(isgap, seq)
+Base.count(::typeof(isgap), ::TwoBitSeq) = 0
+Base.count(::typeof(isgap), seq::AmbiguousSeq) = count_symbol(seq, gap(eltype(seq)))
 
 @deprecate(
     Base.count(::typeof(isgap), a::BioSequence, b::BioSequence),
@@ -153,7 +136,9 @@ julia> n_ambiguous(rna"UAYWW", rna"UAW")
 """
 function n_ambiguous end
 
-Base.count(::typeof(isambiguous), seq::BioSequence) = _n_ambiguous(seq)
+Base.count(::typeof(isambiguous), seq::BioSequence) = count_naive(isambiguous, seq)
+Base.count(::typeof(isambiguous), ::TwoBitSeq) = 0
+Base.count(::typeof(isambiguous), seq::AmbiguousSeq) = count_matches(isambiguous, seq)
 
 @deprecate(
     Base.count(::typeof(isambiguous), a::BioSequence, b::BioSequence),
@@ -186,7 +171,9 @@ julia> n_certain(rna"UAYWW", rna"UAW")
 """
 function n_certain end
 
-Base.count(::typeof(iscertain), seq::BioSequence) = _n_certain(seq)
+Base.count(::typeof(iscertain), seq::BioSequence) = count_naive(iscertain, seq)
+Base.count(::typeof(iscertain), seq::TwoBitSeq) = length(seq)
+Base.count(::typeof(iscertain), seq::AmbiguousSeq) = count_matches(iscertain, seq)
 
 @deprecate(
     Base.count(::typeof(iscertain), a::BioSequence, b::BioSequence),
@@ -249,100 +236,26 @@ function mismatches(a::BioSequence{A}, b::BioSequence{B}) where {A, B}
     return known_disjoint(A(), B()) ? min(length(a), length(b)) : mismatches_inner(a, b)
 end
 
-_n_ambiguous(seq::BioSequence) = count_naive(isambiguous, seq)
-
-_n_certain(seq::BioSequence) = count_naive(iscertain, seq)
-
-_n_gc(seq::BioSequence) = count_naive(isGC, seq)
-
-# Trivial overloads
-_n_certain(s::TwoBitSeq) = length(s)
-_n_ambiguous(::TwoBitSeq) = 0
-_n_gaps(::TwoBitSeq) = 0
-
 function matches(a::BioSequence, b::BioSequence)
     return min(length(a), length(b)) - mismatches(a, b)
 end
 
-_n_gaps(s::BioSequence) = count_naive(isgap, s)
-_n_gaps(s::FourBitSeq) = count_symbol(s, gap(eltype(s)))
-_n_gaps(s::BioSequence{AminoAcidAlphabet}) = count_symbol(s, AA_Gap)
-
 # For identical alphabets, XOR only tests whether each pair of codes differs.
 # The meaning of the individual bit patterns does not matter.
-function mismatches_inner(a::SeqOrView{A}, b::SeqOrView{A}) where {A <: NucleicAcidAlphabet{2}}
+function mismatches_inner(
+        a::SeqOrView{A}, b::SeqOrView{A}
+    ) where {A <: Union{NucleicAcidAlphabet{2}, NucleicAcidAlphabet{4}, AminoAcidAlphabet}}
     length(a) == length(b) || depwarn_lengths()
-    tail = (ch1, ch2, rm) -> begin
-        mask = UInt64(1) << (rm & 63) - 1
-        count_nonzero_bitpairs((ch1 & mask) ⊻ (ch2 & mask))
-    end
-    body = (i, j) -> count_nonzero_bitpairs(i ⊻ j)
-    return counter_2seq(tail, body, a, b)
-end
+    # TODO: Remove these lines when differing lengths throw
+    prefix = Base.OneTo(min(length(a), length(b)))
+    wa, wb = SymbolWords(region(a, prefix)), SymbolWords(region(b, prefix))
 
-function mismatches_inner(a::SeqOrView{A}, b::SeqOrView{A}) where {A <: NucleicAcidAlphabet{4}}
-    length(a) == length(b) || depwarn_lengths()
-    tail = (ch1, ch2, rm) -> begin
-        mask = UInt64(1) << (rm & 63) - 1
-        count_nonzero_nibbles((ch1 & mask) ⊻ (ch2 & mask))
+    B = BitsPerSymbol(A())
+    n = count_ones(nonzero_symbols(B, tail_word(wa) ⊻ tail_word(wb)))
+    for i in 1:n_words(wa)
+        n += count_ones(nonzero_symbols(B, word(wa, i) ⊻ word(wb, i)))
     end
-    body = (i, j) -> count_nonzero_nibbles(i ⊻ j)
-    return counter_2seq(tail, body, a, b)
-end
-
-function _n_gc(seq::Union{TwoBit, FourBit})
-    tail = (chunk, rm) -> begin
-        mask = UInt64(1) << (rm & 63) - 1
-        gc_bitcount(chunk & mask, Alphabet(seq))
-    end
-    body = i -> gc_bitcount(i, Alphabet(seq))
-    return counter_1seq(tail, body, seq)
-end
-
-function _n_ambiguous(seq::FourBit)
-    tail = (chunk, rm) -> begin
-        mask = (UInt64(1) << (rm & 63) - 1)
-        ambiguous_bitcount(chunk & mask, Alphabet(seq))
-    end
-    body = i -> ambiguous_bitcount(i, Alphabet(seq))
-    return counter_1seq(tail, body, seq)
-end
-
-function _n_certain(seq::FourBit)
-    tail = (chunk, rm) -> begin
-        mask = (UInt64(1) << (rm & 63) - 1)
-        certain_bitcount(chunk & mask, Alphabet(seq))
-    end
-    body = i -> certain_bitcount(i, Alphabet(seq))
-    return counter_1seq(tail, body, seq)
-end
-
-function mismatches_inner(a::SeqOrView{AminoAcidAlphabet}, b::SeqOrView{AminoAcidAlphabet})
-    length(a) == length(b) || depwarn_lengths()
-    tail = (ch1, ch2, rm) -> begin
-        mask = UInt64(1) << (rm & 63) - 1
-        count_compared_bytes(!iszero, (ch1 & mask) ⊻ (ch2 & mask))
-    end
-    body = (i, j) -> count_compared_bytes(!iszero, i ⊻ j)
-    return counter_2seq(tail, body, a, b)
-end
-
-function _n_ambiguous(seq::SeqOrView{AminoAcidAlphabet})
-    tail = (chunk, rm) -> begin
-        mask = UInt64(1) << (rm & 63) - 1
-        ambiguous_bitcount(chunk & mask, AminoAcidAlphabet())
-    end
-    body = i -> ambiguous_bitcount(i, AminoAcidAlphabet())
-    return counter_1seq(tail, body, seq)
-end
-
-function _n_certain(seq::SeqOrView{AminoAcidAlphabet})
-    tail = (chunk, rm) -> begin
-        mask = ~(UInt64(1) << (rm & 63) - 1)
-        count_compared_bytes(<(0x16), chunk | mask)
-    end
-    body = i -> count_compared_bytes(<(0x16), i)
-    return counter_1seq(tail, body, seq)
+    return n
 end
 
 function count_symbol(seq::BioSequence, sym::BioSymbol)
@@ -356,14 +269,7 @@ function count_symbol(seq::BioSequence, sym::BioSymbol)
 end
 
 function count_symbol(seq::SeqOrView, sym::BioSymbol)
-    enc = encode(Alphabet(seq), sym)
-    tail = (chunk, rm) -> begin
-        mask = UInt64(1) << (rm & 63) - 1
-        masked = iszero(enc) ? chunk | ~mask : mask & chunk
-        count_encoding(masked, enc, BitsPerSymbol(seq))
-    end
-    body = i -> count_encoding(i, enc, BitsPerSymbol(seq))
-    return counter_1seq(tail, body, seq)
+    return count_matches(HasCode(BitsPerSymbol(seq), encode(Alphabet(seq), sym)), seq)
 end
 
 function Base.count(

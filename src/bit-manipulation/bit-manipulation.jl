@@ -69,59 +69,6 @@ end
     )
 end
 
-@inline function gc_bitcount(x::Unsigned, ::TwoBitNucleotideAlphabet)
-    msk = repeatpattern(typeof(x), 0x55)
-    return count_ones((x ⊻ (x >>> 1)) & msk)
-end
-
-@inline function gc_bitcount(x::Unsigned, ::FourBitNucleotideAlphabet)
-    a = x
-    c = x >> 1
-    g = x >> 2
-    t = x >> 3
-    gc = (c | g) & ~(a | t)
-    return count_ones(gc & repeatpattern(typeof(x), 0x11))
-end
-
-@inline function ambiguous_bitcount(x::UInt64, ::T) where {T <: FourBitNucleotideAlphabet}
-    return count_nonzero_nibbles(enumerate_nibbles(x) & 0xEEEEEEEEEEEEEEEE)
-end
-
-@inline function ambiguous_bitcount(x::UInt64, ::AminoAcidAlphabet)
-    return count_compared_bytes(i -> (i > 0x15) & (i < 0x1a), x)
-end
-
-@inline function count_compared_bytes(f::F, x::UInt64) where {F}
-    z = @inline reinterpret(NTuple{8, VecElement{UInt8}}, x)
-    return @inline sum(map(i -> f(i.value), z))
-end
-
-pattern(::BitsPerSymbol{1}) = 0xff
-pattern(::BitsPerSymbol{2}) = 0x55
-pattern(::BitsPerSymbol{4}) = 0x11
-pattern(::BitsPerSymbol{8}) = 0x01
-pattern(::BitsPerSymbol{16}) = 0x0001
-pattern(::BitsPerSymbol{32}) = 0x00000001
-pattern(::BitsPerSymbol{64}) = 0x0000000000000001
-
-# Count the number of times the B lower bits of `encoding` is present in `chunk`
-function count_encoding(chunk::T, encoding::T, b::BitsPerSymbol{B}) where {T <: Unsigned, B}
-    pat = repeatpattern(typeof(encoding), pattern(b))
-    u = chunk ⊻ (encoding * pat)
-    for i in 1:trailing_zeros(B)
-        shift = (1 << (i - 1)) & (8 * sizeof(T) - 1)
-        u |= (u >> shift)
-    end
-    u = ~u & pat
-    return count_ones(u)
-end
-
-@inline function certain_bitcount(x::UInt64, ::T) where {T <: FourBitNucleotideAlphabet}
-    x = enumerate_nibbles(x)
-    x = x ⊻ 0x1111111111111111
-    return count_0000_nibbles(x)
-end
-
 @inline function four_to_two_bits(x::UInt64)::UInt32
     m1 = 0x1111111111111111
     m2 = m1 << 1

@@ -122,7 +122,7 @@ const LongRNA{N} = LongSequence{RNAAlphabet{N}}
 const LongAA = LongSequence{AminoAcidAlphabet}
 
 include("seqview.jl")
-include("chunk_iterator.jl")
+include("words.jl")
 include("indexing.jl")
 include("constructors.jl")
 include("copying.jl")

@@ -7,6 +7,7 @@ using StableRNGs
 using LinearAlgebra: normalize
 using BioSymbols
 using BioSequences
+using MemoryViews: MemoryView, MutableMemoryView, ImmutableMemoryView
 using StatsBase
 using YAML
 using Aqua
@@ -65,6 +66,7 @@ end
     include("longsequences/conversion.jl")
     include("longsequences/seqview.jl")
     include("longsequences/hashing.jl")
+    include("longsequences/words.jl")
     include("longsequences/iteration.jl")
     include("longsequences/mutability.jl")
     include("longsequences/resizable.jl")
@@ -73,6 +75,7 @@ end
     include("longsequences/transformations.jl")
     include("longsequences/predicates.jl")
     include("longsequences/find.jl")
+    include("longsequences/matching.jl")
     include("longsequences/randseq.jl")
     include("longsequences/shuffle.jl")
 end

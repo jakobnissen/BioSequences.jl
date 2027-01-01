@@ -196,20 +196,17 @@ export
     maxscore,
     scoreat
 
-public encode, tryencode, decode, BitsPerSymbol, EncodeError
+public encode, tryencode, decode, BitsPerSymbol, bits_per_symbol, iscomplete, EncodeError
 public extract_encoded_element, encoded_setindex!
 public owning_type, isresizable
+public from_raw_words, to_raw_words
 public AlphabetCode, AsciiAlphabet, UnicodeAlphabet, codetype, tryencode_ascii
 public standard_genetic_code
 public INCOMPLETE_CODON, GAP_IN_CODON, AMBIGUOUS_TRANSLATION
 
-using MemoryViews: RefVector
+using MemoryViews: MemoryView, MutableMemoryView, RefVector
 using BioSymbols
-import Twiddle: enumerate_nibbles,
-    count_0000_nibbles,
-    count_nonzero_nibbles,
-    count_nonzero_bitpairs,
-    repeatpattern
+import Twiddle: enumerate_nibbles, repeatpattern
 using Random
 
 include("alphabet.jl")

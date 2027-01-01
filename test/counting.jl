@@ -110,3 +110,11 @@ all_seqs = append!(BioSequence[], all_nucs, long_aa)
     @test_throws EncodeError count(==(AA_C), dna"TAG")
     @test_throws EncodeError count(==(RNA_U), dna"TAG")
 end
+
+struct CustomCountSeq <: BioSequence{DNAAlphabet{2}} end
+Base.length(::CustomCountSeq) = 4
+Base.count(::typeof(isGC), ::CustomCountSeq) = 3
+
+@testset "gc_content uses custom count" begin
+    @test gc_content(CustomCountSeq()) == 0.75
+end

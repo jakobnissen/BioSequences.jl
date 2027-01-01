@@ -38,18 +38,18 @@ function try_copy_encoded!(::Copyable, dst::FixedSeq, src::FixedSeq)
     # For an aligned destination, realign full words in one pass.
     # Leave partial words to the masked loop so adjacent symbols survive.
     if iszero(offset(id)) && rest >= 64 && !overlapping
-        words, rest = divrem(rest, 64)
-        d, s = Int(index(id)), Int(index(is))
-        shift = offset(is)
-        if iszero(shift)
-            copyto!(dstdata, d, srcdata, s, words)
+        words = SymbolWords(src)
+        n = n_words(words)
+        if iszero(offset(is))
+            copyto!(dstdata, 1, srcdata, 1, n)
         else
-            @inbounds @simd for i in 0:(words - 1)
-                dstdata[d + i] = (srcdata[s + i] >> shift) | (srcdata[s + i + 1] << ((64 - shift) & 63))
+            @inbounds @simd for i in 1:n
+                dstdata[i] = word(words, i)
             end
         end
-        id += 64words
-        is += 64words
+        rest = n_tail_bits(words)
+        id += 64n
+        is += 64n
     end
 
     @inbounds while rest > 0
@@ -186,39 +186,41 @@ function write_remainder!(scheme::Union{TwoToFour, FourToTwo}, dst, j, src::Fixe
 end
 
 function write_chunks!(::TwoToFour, dst, j, src)
-    it, (word, bits) = iter_chunks(src)
     A = Alphabet(src)
-    state = first_state(it)
-    @inbounds for _ in 1:length(it)
-        a, b, state = next_word_pair(A, it, state)
-        dst.data[j] = a
-        dst.data[j + 1] = b
+    words = SymbolWords(src)
+    for i in 1:n_word_pairs(A, words)
+        a, b = word_pair(A, words, i)
+        @inbounds dst.data[j] = a
+        @inbounds dst.data[j + 1] = b
         j += 2
     end
-    a, b = last_word_pair(A, it, state, word, bits)
-    if bits >= 32
+    a, b = tail_word_pair(A, words)
+    bits = 2 * n_tail_bits(words)
+    if bits >= 64
         @inbounds dst.data[j] = a
         j += 1
         a = b
-        bits -= 32
+        bits -= 64
     end
-    iszero(bits) || write_partial!(dst, j, a, 0, 2bits)
+    iszero(bits) || write_partial!(dst, j, a, 0, bits)
     return nothing
 end
 
 @inline compress_pair(a, b) = UInt64(four_to_two_bits(a)) | (UInt64(four_to_two_bits(b)) << 32)
 
 function write_chunks!(::FourToTwo, dst, j, src)
-    it, (word, bits) = iter_chunks(src)
     A = Alphabet(src)
-    state = first_state(it)
-    @inbounds for _ in 1:div(length(it), 2)
-        a, b, state = next_word_pair(A, it, state)
-        dst.data[j] = compress_pair(a, b)
-        j += 1
+    words = SymbolWords(src)
+    pairs = n_word_pairs(A, words)
+    for i in 1:pairs
+        a, b = word_pair(A, words, i)
+        @inbounds dst.data[j + i - 1] = compress_pair(a, b)
     end
-    a, b = last_word_pair(A, it, state, word, bits)
-    tail = div(bits, 2) + 32 * isodd(length(it))
-    iszero(tail) || write_partial!(dst, j, compress_pair(a, b), 0, tail)
+    # Each remaining symbol takes up half as many bits in dst
+    bits = (words.n_bits - 128 * pairs) >>> 1
+    if !iszero(bits)
+        a, b = tail_word_pair(A, words)
+        write_partial!(dst, j + pairs, compress_pair(a, b), 0, bits)
+    end
     return nothing
 end

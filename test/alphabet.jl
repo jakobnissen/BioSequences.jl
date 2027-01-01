@@ -296,3 +296,10 @@ BioSequences.decode(a::SparseDNA, x::UInt) = symbols(a)[x + 1]
         @test collect(canonical(T(dna"TT"))) == collect(dna"AA")
     end
 end
+
+@testset "iscomplete" begin
+    for A in (DNAAlphabet{2}(), RNAAlphabet{2}(), DNAAlphabet{4}(), RNAAlphabet{4}())
+        @test BioSequences.iscomplete(A)
+    end
+    @test !BioSequences.iscomplete(AminoAcidAlphabet())
+end
