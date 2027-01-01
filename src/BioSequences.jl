@@ -113,7 +113,6 @@ export
 
     # Type & aliases
     BioSequence,
-    NucSeq,
     AASeq,
 
     # Predicates
@@ -140,7 +139,6 @@ export
 
     # Type & aliases
     LongSequence,
-    LongNuc,
     LongDNA,
     LongRNA,
     LongAA,
@@ -200,6 +198,7 @@ public encode, tryencode, decode, BitsPerSymbol, bits_per_symbol, iscomplete, En
 public extract_encoded_element, encoded_setindex!
 public owning_type, isresizable
 public from_raw_words, to_raw_words
+public TwoBitNucleotideAlphabet, FourBitNucleotideAlphabet, StandardNucleotideAlphabet
 public AlphabetCode, AsciiAlphabet, UnicodeAlphabet, codetype, tryencode_ascii
 public standard_genetic_code
 public INCOMPLETE_CODON, GAP_IN_CODON, AMBIGUOUS_TRANSLATION

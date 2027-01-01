@@ -24,10 +24,9 @@ with the rest of BioSequences, provided that key methods or traits are defined.
 BioSequence
 ```
 
-Some aliases for `BioSequence` are also provided for your convenience:
+An alias for `BioSequence` is also provided for your convenience:
 
 ```@docs
-NucSeq
 AASeq
 ```
 
@@ -57,6 +56,7 @@ of `T<:BioSequence{A<:Alphabet}` will get.
 
 ```@docs
 BioSequences.Alphabet
+NucleicAcidAlphabet
 BioSequences.tryencode
 BioSequences.encode
 BioSequences.decode
@@ -78,6 +78,9 @@ BioSequences.tryencode_ascii
 DNAAlphabet
 RNAAlphabet
 AminoAcidAlphabet
+BioSequences.TwoBitNucleotideAlphabet
+BioSequences.FourBitNucleotideAlphabet
+BioSequences.StandardNucleotideAlphabet
 ```
 
 ## Owning sequences

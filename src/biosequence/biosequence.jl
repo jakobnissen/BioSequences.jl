@@ -305,9 +305,6 @@ An alias for `BioSequence{<:NucleicAcidAlphabet}`
 """
 const NucleotideSeq = BioSequence{<:NucleicAcidAlphabet}
 
-"An alias for `BioSequence{<:NucleicAcidAlphabet}`"
-const NucSeq{N} = BioSequence{<:NucleicAcidAlphabet{N}}
-
 "An alias for `BioSequence{DNAAlphabet{N}}`"
 const DNASeq{N} = BioSequence{DNAAlphabet{N}}
 

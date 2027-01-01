@@ -109,9 +109,6 @@ mutable struct ResizableSeq{A <: Alphabet} <: BioSequence{A}
     end
 end
 
-"An alias for LongSequence{<:NucleicAcidAlphabet{N}}"
-const LongNuc{N} = LongSequence{<:NucleicAcidAlphabet{N}}
-
 "An alias for LongSequence{DNAAlphabet{N}}"
 const LongDNA{N} = LongSequence{DNAAlphabet{N}}
 

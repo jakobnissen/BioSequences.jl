@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
   `ResizableSeq` from packed `UInt64` words without copying, and
   `BioSequences.to_raw_words`, which gives the packed words of a `LongSequence`.
 * `BioSequences.bits_per_symbol` and `BioSequences.iscomplete` are now public for alphabets.
+* Remove the aliases `NucSeq` and `LongNuc`. `NucSeq{2}` also matched custom alphabets with
+  ambiguous symbols or another encoding. Use `BioSequence{<:NucleicAcidAlphabet}` for any
+  nucleotide sequence, or dispatch on one of the unions below.
+* The unions `BioSequences.TwoBitNucleotideAlphabet`, `FourBitNucleotideAlphabet` and
+  `StandardNucleotideAlphabet` of the built-in DNA and RNA alphabets are now public.
+* The meaning of `N` in `NucleicAcidAlphabet{N}` is now up to the concrete subtype. Custom
+  subtypes must implement `BioSequences.BitsPerSymbol`, which they no longer inherit.
 * `count(iscertain, seq)` now includes `AA_Term`, in agreement with `iscertain(AA_Term)`
   and `findall(iscertain, seq)`.
 * `gc_content(seq)` now calls `count(isGC, seq)`. Custom sequence types can implement this

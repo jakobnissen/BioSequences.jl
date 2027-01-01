@@ -40,7 +40,7 @@ julia> compatbits(RNA_A) | compatbits(DNA_G) | compatbits(RNA_U)
 Using this, we can construct a function to one-hot encode sequences - in this
 example, nucleic acid sequences:
 ```jldoctest
-function one_hot(s::NucSeq)
+function one_hot(s::BioSequence{<:NucleicAcidAlphabet})
     M = falses(4, length(s))
     for (i, s) in enumerate(s)
         bits = compatbits(s)

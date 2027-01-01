@@ -242,10 +242,10 @@ end
 
 # For identical alphabets, XOR only tests whether each pair of codes differs.
 # The meaning of the individual bit patterns does not matter.
-function mismatches_inner(
-        a::SeqOrView{A}, b::SeqOrView{A}
-    ) where {A <: Union{NucleicAcidAlphabet{2}, NucleicAcidAlphabet{4}, AminoAcidAlphabet}}
+function mismatches_inner(a::SeqOrView{A}, b::SeqOrView{A}) where {A}
     length(a) == length(b) || depwarn_lengths()
+    # Alphabets with a single symbol may use zero bits
+    iszero(bits_per_symbol(A())) && return 0
     # TODO: Remove these lines when differing lengths throw
     prefix = Base.OneTo(min(length(a), length(b)))
     wa, wb = SymbolWords(region(a, prefix)), SymbolWords(region(b, prefix))

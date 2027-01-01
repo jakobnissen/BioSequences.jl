@@ -263,6 +263,7 @@ end
 # Both widths encode T as zero and include ambiguity and a gap.
 struct SparseDNA{N} <: NucleicAcidAlphabet{N} end
 Base.eltype(::Type{<:SparseDNA}) = DNA
+BioSequences.BitsPerSymbol(::SparseDNA{N}) where {N} = BioSequences.BitsPerSymbol{N}()
 BioSequences.symbols(::SparseDNA) = (DNA_T, DNA_N, DNA_Gap, DNA_A)
 function BioSequences.tryencode(a::SparseDNA, x::DNA)
     i = findfirst(==(x), symbols(a))
@@ -281,6 +282,7 @@ BioSequences.decode(a::SparseDNA, x::UInt) = symbols(a)[x + 1]
         @test_throws ArgumentError LongSubSeq{DNAAlphabet{N}}(seq)
         @test_throws ArgumentError LongSubSeq{SparseDNA{N}}(dna"TA")
         @test !applicable(translate, T(dna"TAA"))
+        @test mismatches(seq, T(dna"ANTA")) == 2
         for s in (seq, view(seq, :), ResizableSeq(seq))
             @test hasambiguity(s)
             @test findfirst(isambiguous, s) == 2

@@ -45,7 +45,7 @@ end
 
 
 """
-    ispalindromic(seq::NucSeq) -> Bool
+    ispalindromic(seq::BioSequence{<:NucleicAcidAlphabet}) -> Bool
 
 Check if `seq` is palindromic. A palindromic sequence is identical to its
 reverse-complement, so this should be equivalent to checking if

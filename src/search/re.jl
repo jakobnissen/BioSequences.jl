@@ -673,7 +673,7 @@ module RE
     # Examples
     ```
     julia> captured(biore"A(C[TG])+N"d, dna"ACGAA")
-    2-element Vector{Union{Nothing, LongDNA{4}, LongNuc{4, DNAAlphabet{4}}}}:
+    2-element Vector{Union{Nothing, LongDNA{4}}}:
      CG
      nothing
     ```

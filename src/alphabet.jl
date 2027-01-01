@@ -188,9 +188,21 @@ end
 """
     NucleicAcidAlphabet{N}
 
-Alphabet of nucleic acids with `N` bits per symbol. Subtypes with `N` equal
-to 2 or 4 inherit the corresponding `BitsPerSymbol` trait. Custom alphabets
-can choose their own symbols and encoding at either width.
+Abstract type of alphabets of nucleic acids. Functions that only make sense for
+nucleotides, such as [`complement`](@ref) and [`canonical`](@ref), require it.
+
+Subtypes must have an `eltype` that is a subtype of `NucleicAcid`, and must contain the
+complement of each of their symbols. Otherwise, e.g. `complement` may throw an `EncodeError`.
+
+The meaning of `N` is up to the concrete subtype. Generic code must not use it to conclude
+anything about the number of bits per symbol, the encoding, or whether the alphabet has
+gaps or ambiguous symbols. Instead:
+
+* To get the number of bits per symbol, use [`BioSequences.bits_per_symbol`](@ref).
+* If you need a known encoding, or a known set of symbols, dispatch on
+  [`BioSequences.TwoBitNucleotideAlphabet`](@ref),
+  [`BioSequences.FourBitNucleotideAlphabet`](@ref) or
+  [`BioSequences.StandardNucleotideAlphabet`](@ref).
 """
 abstract type NucleicAcidAlphabet{N} <: Alphabet end
 
@@ -212,9 +224,35 @@ RNA nucleotide alphabet.
 struct RNAAlphabet{N} <: NucleicAcidAlphabet{N} end
 Base.eltype(::Type{<:RNAAlphabet}) = RNA
 
-# A custom nucleotide alphabet can use a different encoding at the same width.
+"""
+    TwoBitNucleotideAlphabet
+
+Union of `DNAAlphabet{2}` and `RNAAlphabet{2}`. They contain only the symbols A, C, G and T
+or U, which are encoded as 0, 1, 2 and 3, respectively.
+
+Unlike [`NucleicAcidAlphabet{2}`](@ref NucleicAcidAlphabet), this does not include custom
+alphabets, which may have other symbols or another encoding.
+"""
 const TwoBitNucleotideAlphabet = Union{DNAAlphabet{2}, RNAAlphabet{2}}
+
+"""
+    FourBitNucleotideAlphabet
+
+Union of `DNAAlphabet{4}` and `RNAAlphabet{4}`. They contain all nucleotides, including
+gaps and ambiguous symbols. Each symbol is encoded as a mask of the unambiguous nucleotides
+it is compatible with, where A, C, G and T or U are the bits 1, 2, 4 and 8, respectively.
+
+Unlike [`NucleicAcidAlphabet{4}`](@ref NucleicAcidAlphabet), this does not include custom
+alphabets, which may have other symbols or another encoding.
+"""
 const FourBitNucleotideAlphabet = Union{DNAAlphabet{4}, RNAAlphabet{4}}
+
+"""
+    StandardNucleotideAlphabet
+
+Union of [`BioSequences.TwoBitNucleotideAlphabet`](@ref) and
+[`BioSequences.FourBitNucleotideAlphabet`](@ref).
+"""
 const StandardNucleotideAlphabet = Union{TwoBitNucleotideAlphabet, FourBitNucleotideAlphabet}
 
 symbols(::DNAAlphabet{2}) = (DNA_A, DNA_C, DNA_G, DNA_T)
@@ -234,8 +272,8 @@ function symbols(::RNAAlphabet{4})
     )
 end
 
-BitsPerSymbol(::A) where {A <: NucleicAcidAlphabet{2}} = BitsPerSymbol{2}()
-BitsPerSymbol(::A) where {A <: NucleicAcidAlphabet{4}} = BitsPerSymbol{4}()
+BitsPerSymbol(::TwoBitNucleotideAlphabet) = BitsPerSymbol{2}()
+BitsPerSymbol(::FourBitNucleotideAlphabet) = BitsPerSymbol{4}()
 
 
 ## Encoding and decoding DNA and RNA alphabet symbols
