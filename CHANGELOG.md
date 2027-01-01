@@ -75,6 +75,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 * Remove `majorityvote`. It has no direct replacement.
 * Remove position frequency and weight matrices: `PFM`, `PWM`, `PWMSearchQuery`, `maxscore`
   and `scoreat`. They have no direct replacement in this package.
+* Remove the deprecated functions `n_ambiguous`, `n_gaps` and `n_certain`. Instead, use
+  `count(isambiguous, seq)`, `count(isgap, seq)` and `count(iscertain, seq)`.
+* Remove the deprecated method `count(f, ::BioSequence, ::BioSequence)`. Instead, use
+  `count(splat(f), zip(a, b))`.
+* `matches` and `mismatches` now throw a `DimensionMismatch` if the sequences have
+  different lengths.
 * Require Julia 1.14 or later.
 
 ## [3.5.0]

@@ -127,5 +127,4 @@ include("stringliterals.jl")
 include("transformations.jl")
 include("operators.jl")
 
-const FourBit = SeqOrView{<:FourBitNucleotideAlphabet}
 const TwoBit = SeqOrView{<:TwoBitNucleotideAlphabet}

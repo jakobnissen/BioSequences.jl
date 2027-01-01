@@ -69,8 +69,12 @@ all_seqs = append!(BioSequence[], all_nucs, long_aa)
         a = all_seqs[i]
         b = all_seqs[j]
 
-        # We do this gymnastics because we want to throw depwarns when seeing
-        # sequences of differing lengths, and we can't throw depwarns during test.
+        if length(a) != length(b)
+            @test_throws DimensionMismatch mismatches(a, b)
+            @test_throws DimensionMismatch matches(a, b)
+        end
+
+        # Truncate the longer sequence, since the lengths must be equal
         (a, b) = length(a) < length(b) ? (a, b) : (b, a)
         b = if length(b) == length(a)
             b

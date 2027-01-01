@@ -44,7 +44,7 @@ have optimised methods.
 
 ## Matches and mismatches
 The methods `matches` and `mismatches` take two
-sequences and count the number of positions where the sequences are equal or unequal, respectively.
+sequences of the same length and count the number of positions where the sequences are equal or unequal, respectively.
 
 They are equivalent to `matches(a, b) = count(splat(==), zip(a, b))`
 (and with `!=`, respectively).
@@ -59,20 +59,4 @@ The convenience function `gc_content(seq)` is equivalent to `count(isGC, seq) / 
 
 ```@docs
 gc_content
-```
-
-## Deprecated aliases
-Several of the optimised `count` methods have function names that are deprecated:
-
-| Deprecated function  | Instead use               |
-| :------------------- | :------------------------ |
-| `n_gaps`             | `count(isgap, seq)`       |
-| `n_certain`          | `count(iscertain, seq)`   |
-| `n_ambiguous`        | `count(isambiguous, seq)` |
-
-
-```@docs
-n_gaps
-n_certain
-n_ambiguous
 ```
