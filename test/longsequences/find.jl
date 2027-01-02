@@ -251,3 +251,30 @@ end
     @test findall(i -> true, aa"") == Int[]
     @test findall(i -> i == AA_A, rna"AGCA") == Int[]
 end
+
+@testset "Homopolymers" begin
+    @test collect(homopolymers(dna"TAAAACGGGTNNN--", 3)) == [2:5, 7:9, 11:13]
+    @test collect(homopolymers(dna"TAAAACGGGTNNN--", 2)) == [2:5, 7:9, 11:13, 14:15]
+    # Compatible symbols are not identical
+    @test isempty(homopolymers(dna"AANA", 3))
+    @test collect(homopolymers(aa"PPPQQ", 2)) == [1:3, 4:5]
+    @test isempty(homopolymers(dna"AAA", 4))
+    @test isempty(homopolymers(dna"AAA", typemax(Int)))
+    @test first(homopolymers(rna"ACCGG", 2)) == 2:3
+    @test (@inferred collect(homopolymers(dna"", 1))) == UnitRange{Int}[]
+    for n in (0, -1, typemin(Int))
+        @test_throws ArgumentError homopolymers(dna"A", n)
+    end
+
+    # Compare with a simple definition, for all sequence types
+    for _ in 1:200
+        parent = LongDNA{2}(rand("AC", rand(0:100)))
+        part = view(parent, rand(1:5):length(parent))
+        for seq in (parent, ResizableSeq(parent), part, LongDNA{4}(parent)), n in (1, 2, 4, 7)
+            starts = [i for i in eachindex(seq) if i == 1 || seq[i] != seq[i - 1]]
+            stops = [i for i in eachindex(seq) if i == length(seq) || seq[i] != seq[i + 1]]
+            expected = filter(x -> length(x) >= n, map(:, starts, stops))
+            @test collect(homopolymers(seq, n)) == expected
+        end
+    end
+end

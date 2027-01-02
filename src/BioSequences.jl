@@ -118,7 +118,6 @@ export
     # Predicates
     ispalindromic,
     hasambiguity,
-    isrepetitive,
     iscanonical,
 
     # Transformations
@@ -185,6 +184,7 @@ export
     ncbi_trans_table,
 
     # Search
+    homopolymers,
     ExactSearchQuery,
     ApproximateSearchQuery
 

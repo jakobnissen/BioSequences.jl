@@ -95,6 +95,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
   them from e.g. a `Vector{Char}`, or writing them with e.g. `seq[1] = '!'` or `push!`, could
   throw `InexactError`.
 * `push!` and `insert!` no longer change the sequence if the symbol cannot be encoded.
+* Remove `isrepetitive`. Instead, use the new function `homopolymers(seq, min_len)`, which
+  iterates over the index ranges of all runs of at least `min_len` identical symbols.
+  Replace `isrepetitive(seq, n)` with `!isempty(homopolymers(seq, n))`, and
+  `isrepetitive(seq)` with `allequal(seq)`.
 * Remove the `force` argument of `resize!`. Use the new `sizehint!(seq, length(seq))` to free
   unused memory. `sizehint!` can also reserve capacity at either end of a `ResizableSeq`.
 * `show` and `repr` of a sequence now only truncate it if the `:limit` property of the `IO` is

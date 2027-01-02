@@ -85,3 +85,70 @@ end
 function _findprev(::ComposedFunction{typeof(!), typeof(isgap)}, seq::BioSequence, i::Int)
     return _findprev(!=(gap(eltype(seq))), seq, i)
 end
+
+# Finding runs of the same symbol
+struct Homopolymers{S <: BioSequence}
+    seq::S
+    min_len::Int
+
+    global function new_homopolymers(seq::S, min_len::Int) where {S <: BioSequence}
+        return new{S}(seq, min_len)
+    end
+end
+
+"""
+    homopolymers(seq::BioSequence, min_len::Integer)
+
+Get a lazy iterator of the `UnitRange{Int}` index ranges of all runs of at least
+`min_len` identical symbols in `seq`, in order.
+Each range emitted is maximal in length.
+This implies all emitted ranges are nonempty and disjoint.
+Throw an `ArgumentError` if `min_len` is less than 1.
+
+Symbols are compared with `==`, so `dna"AANA"` has one run of length 2.
+Gaps and ambiguous symbols work as any other symbol.
+
+To check if all symbols in `seq` are identical, use `allequal(seq)`.
+
+# Examples
+```jldoctest
+julia> seq = dna"TAAAACGGGTNNN";
+
+julia> collect(homopolymers(seq, 3))
+3-element Vector{UnitRange{Int64}}:
+ 2:5
+ 7:9
+ 11:13
+
+julia> [run for run in homopolymers(seq, 3) if iscertain(seq[first(run)])]
+2-element Vector{UnitRange{Int64}}:
+ 2:5
+ 7:9
+
+julia> isempty(homopolymers(seq, 5))
+true
+```
+"""
+function homopolymers(seq::BioSequence, min_len::Integer)
+    min_len < 1 && throw(ArgumentError("min_len must be at least 1, got $min_len"))
+    return new_homopolymers(seq, Int(min_len)::Int)
+end
+
+Base.eltype(::Type{<:Homopolymers}) = UnitRange{Int}
+Base.IteratorSize(::Type{<:Homopolymers}) = Base.SizeUnknown()
+
+# The state is the index of the first symbol after the previous run
+function Base.iterate(x::Homopolymers, start::Int = 1)
+    seq = x.seq
+    len = length(seq)
+    while start <= len - x.min_len + 1
+        symbol = @inbounds seq[start]
+        stop = start
+        while stop < len && @inbounds(seq[stop + 1]) == symbol
+            stop += 1
+        end
+        stop - start + 1 >= x.min_len && return (start:stop, stop + 1)
+        start = stop + 1
+    end
+    return nothing
+end

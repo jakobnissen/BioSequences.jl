@@ -84,37 +84,13 @@ end
     @test hash(seq, seed) == foldl((h, x) -> hash(x, h), seq; init = seed)
 end
 
-@testset "Repetitive" begin
-    @test isrepetitive(SimpleSeq("CCCCCCCCC"))
-    @test !isrepetitive(SimpleSeq("CCCCCCCCA"))
-    @test isrepetitive(SimpleSeq(RNA[]))
-
-    @test isrepetitive(SimpleSeq("GAUGUCGAAAC"), 3)
-    @test !isrepetitive(SimpleSeq("GAUGUCGAAAC"), 4)
-
-    @test  isrepetitive(SimpleSeq(""))
-    @test !isrepetitive(SimpleSeq(""), 1)
-    @test  isrepetitive(SimpleSeq("A"))
-    @test  isrepetitive(SimpleSeq("A"), 1)
-    @test  isrepetitive(SimpleSeq("AAA"))
-    @test !isrepetitive(SimpleSeq("ACGU"), 2)
-    @test  isrepetitive(SimpleSeq("AAGU"), 2)
-    @test  isrepetitive(SimpleSeq("ACCG"), 2)
-    @test  isrepetitive(SimpleSeq("ACGG"), 2)
-    @test !isrepetitive(SimpleSeq("ACGUCCGU"), 3)
-    @test  isrepetitive(SimpleSeq("ACGCCCGU"), 3)
-
-    @test  isrepetitive(SimpleSeq(""))
-    @test !isrepetitive(SimpleSeq(""), 1)
-    @test  isrepetitive(SimpleSeq("A"))
-    @test  isrepetitive(SimpleSeq("A"), 1)
-    @test  isrepetitive(SimpleSeq("AAA"))
-    @test !isrepetitive(SimpleSeq("ACGU"), 2)
-    @test  isrepetitive(SimpleSeq("AAGU"), 2)
-    @test  isrepetitive(SimpleSeq("ACCG"), 2)
-    @test  isrepetitive(SimpleSeq("ACGG"), 2)
-    @test !isrepetitive(SimpleSeq("ACGUCCGU"), 3)
-    @test  isrepetitive(SimpleSeq("ACGCCCGU"), 3)
+@testset "Homopolymers" begin
+    runs(s, n) = collect(homopolymers(SimpleSeq(s), n))
+    @test runs("GAUGUCGAAAC", 3) == [8:10]
+    @test isempty(runs("GAUGUCGAAAC", 4))
+    @test runs("AAACUU", 2) == [1:3, 5:6]
+    @test runs("AAACUU", 1) == [1:3, 4:4, 5:6]
+    @test isempty(runs("", 1))
 end
 
 @testset "Canonical" begin

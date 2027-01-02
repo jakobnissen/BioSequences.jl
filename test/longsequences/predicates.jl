@@ -45,37 +45,6 @@
     @test !hasambiguity(aa"ARNDCQEGHILKMFPSTWYVOU")
     @test  hasambiguity(aa"ARXDCQEGHILKMFPSTWYVOU")
 
-    # isrepetitive
-    @test  isrepetitive(dna"")
-    @test !isrepetitive(dna"", 1)
-    @test  isrepetitive(dna"A")
-    @test  isrepetitive(dna"A", 1)
-    @test  isrepetitive(dna"AAA")
-    @test !isrepetitive(dna"ACGT", 2)
-    @test  isrepetitive(dna"AAGT", 2)
-    @test  isrepetitive(dna"ACCG", 2)
-    @test  isrepetitive(dna"ACGG", 2)
-    @test !isrepetitive(dna"ACGTCCGT", 3)
-    @test  isrepetitive(dna"ACGCCCGT", 3)
-
-    @test  isrepetitive(rna"")
-    @test !isrepetitive(rna"", 1)
-    @test  isrepetitive(rna"A")
-    @test  isrepetitive(rna"A", 1)
-    @test  isrepetitive(rna"AAA")
-    @test !isrepetitive(rna"ACGU", 2)
-    @test  isrepetitive(rna"AAGU", 2)
-    @test  isrepetitive(rna"ACCG", 2)
-    @test  isrepetitive(rna"ACGG", 2)
-    @test !isrepetitive(rna"ACGUCCGU", 3)
-    @test  isrepetitive(rna"ACGCCCGU", 3)
-
-    @test  isrepetitive(aa"")
-    @test !isrepetitive(aa"PGQQ")
-    @test  isrepetitive(aa"PGQQ", 2)
-    @test !isrepetitive(aa"PPQQ", 3)
-    @test  isrepetitive(aa"PPPQQ", 3)
-
     # iscanonical
     @test iscanonical(dna"TCA")
     @test !iscanonical(dna"TGA")

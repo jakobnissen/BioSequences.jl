@@ -11,40 +11,6 @@ function Base.:(==)(seq1::BioSequence, seq2::BioSequence)
 end
 
 """
-    isrepetitive(seq::BioSequence, n::Integer = length(seq))
-
-Return `true` if and only if `seq` contains a repetitive subsequence of length `≥ n`.
-"""
-function isrepetitive(seq::BioSequence, n::Integer = length(seq))
-    if n < 0
-        error("repetition must be non-negative")
-    elseif isempty(seq)
-        return n == 0
-    end
-
-    rep = 1
-    if rep ≥ n
-        return true
-    end
-    last = first(seq)
-    for i in 2:lastindex(seq)
-        x = seq[i]
-        if x == last
-            rep += 1
-            if rep ≥ n
-                return true
-            end
-        else
-            rep = 1
-        end
-        last = x
-    end
-
-    return false
-end
-
-
-"""
     ispalindromic(seq::BioSequence{<:NucleicAcidAlphabet}) -> Bool
 
 Check if `seq` is palindromic. A palindromic sequence is identical to its

@@ -11,7 +11,6 @@ A number of predicate or query functions are supported for sequences, allowing
 you to check for certain properties of a sequence.
 
 ```@docs
-isrepetitive
 ispalindromic
 hasambiguity
 iscanonical

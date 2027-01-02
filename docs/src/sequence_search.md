@@ -52,6 +52,14 @@ julia> findall(DNA_A, seq)
  8
 ```
 
+## Homopolymers
+
+Use `homopolymers` to find runs of the same symbol:
+
+```@docs
+homopolymers
+```
+
 ## Exact search
 
 ```@docs
