@@ -42,6 +42,8 @@ symbols_per_data_element(x::SeqOrView) = div(64, bits_per_symbol(x))
 Base.similar(::LongSubSeq{A}, n::Integer) where {A} = LongSequence{A}(undef, n)
 owning_type(::Type{LongSubSeq{A}}) where {A} = LongSequence{A}
 isresizable(::Type{<:ResizableSeq}) = true
+with_alphabet(::Type{<:LongSequence}, ::A) where {A <: Alphabet} = LongSequence{A}
+with_alphabet(::Type{<:ResizableSeq}, ::A) where {A <: Alphabet} = ResizableSeq{A}
 
 Base.@propagate_inbounds function LongSubSeq{A}(seq::SeqOrView{B}, part::AbstractUnitRange{<:Integer}) where {A, B}
     if !(recoding_scheme(A(), B()) isa Copyable)
@@ -59,6 +61,65 @@ LongSubSeq(seq::SeqOrView{A}) where {A} = LongSubSeq{A}(seq)
 Base.@propagate_inbounds LongSubSeq(seq::SeqOrView{A}, r::AbstractUnitRange) where {A} = LongSubSeq{A}(seq, r)
 LongSubSeq(seq::SeqOrView, ::Colon) = LongSubSeq(seq)
 Base.@propagate_inbounds Base.view(seq::SeqOrView, r::Union{Colon, AbstractUnitRange}) = LongSubSeq(seq, r)
+
+"""
+    as_rna(seq::BioSequence)
+
+Get an RNA sequence with the same symbols as the DNA or RNA sequence `seq`, where `DNA_T`
+becomes `RNA_U`. The number of bits per symbol is unchanged.
+
+This takes constant time, because the result shares the storage of `seq`: Changes to one
+affect the other. Use a constructor such as `LongRNA{4}(seq)` to create a copy instead.
+
+If `seq` is already RNA, return `seq` itself. A DNA `LongSequence` gives a `LongSequence`.
+A DNA `LongSubSeq` or `ResizableSeq` gives a `LongSubSeq`, which, like any other view, can
+be left pointing to the previous storage if the `ResizableSeq` is resized.
+
+See also [`as_dna`](@ref).
+
+# Examples
+```jldoctest
+julia> seq = dna"TAGN";
+
+julia> rna = as_rna(seq)
+4nt RNA Sequence:
+UAGN
+
+julia> rna[1] = RNA_C;
+
+julia> seq
+4nt DNA Sequence:
+CAGN
+```
+"""
+as_rna(seq::BioSequence{<:RNAAlphabet}) = seq
+as_rna(seq::LongSequence{DNAAlphabet{N}}) where {N} = new_longsequence(RNAAlphabet{N}, seq.data, length(seq))
+# Two resizable sequences with the same storage could overwrite each other when growing
+as_rna(seq::OffsetSeq{DNAAlphabet{N}}) where {N} = LongSubSeq{RNAAlphabet{N}}(seq)
+
+"""
+    as_dna(seq::BioSequence)
+
+Get a DNA sequence with the same symbols as the DNA or RNA sequence `seq`, where `RNA_U`
+becomes `DNA_T`. The result shares the storage of `seq`. If `seq` is already DNA, return
+`seq` itself.
+
+This is the opposite of [`as_rna`](@ref). See its documentation for details.
+
+# Examples
+```jldoctest
+julia> as_dna(rna"UAGN")
+4nt DNA Sequence:
+TAGN
+
+julia> dna"TTA" * as_dna(rna"UAG")
+6nt DNA Sequence:
+TTATAG
+```
+"""
+as_dna(seq::BioSequence{<:DNAAlphabet}) = seq
+as_dna(seq::LongSequence{RNAAlphabet{N}}) where {N} = new_longsequence(DNAAlphabet{N}, seq.data, length(seq))
+as_dna(seq::OffsetSeq{RNAAlphabet{N}}) where {N} = LongSubSeq{DNAAlphabet{N}}(seq)
 
 @inline region(x::SeqOrView, r) = view(x, r)
 

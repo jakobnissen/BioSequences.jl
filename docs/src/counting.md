@@ -42,12 +42,15 @@ have optimised methods.
 * `count(isgap, seq)`
 * `count(==(biosymbol), seq)` and `count(isequal(biosymbol), seq)`
 
+Counting a biosymbol which is not in the alphabet of `seq` gives zero.
+
 ## Matches and mismatches
 The methods `matches` and `mismatches` take two
 sequences of the same length and count the number of positions where the sequences are equal or unequal, respectively.
 
 They are equivalent to `matches(a, b) = count(splat(==), zip(a, b))`
-(and with `!=`, respectively).
+(and with `!=`, respectively), except that DNA and RNA are interchangeable:
+`DNA_T` and `RNA_U` match, like when comparing the sequences with `==`.
 
 ```@docs
 matches

@@ -122,6 +122,8 @@ export
     iscanonical,
 
     # Transformations
+    as_dna,
+    as_rna,
     canonical,
     canonical!,
     complement,

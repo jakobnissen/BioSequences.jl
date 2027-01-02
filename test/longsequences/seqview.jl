@@ -89,6 +89,40 @@
         @test LongSubSeq{RNAAlphabet{4}}(seq) == LongSequence{RNAAlphabet{4}}(seq)
     end
 
+    @testset "as_dna and as_rna" begin
+        for N in (2, 4), (A, B, to_b, to_a) in [
+                    (DNAAlphabet{N}, RNAAlphabet{N}, as_rna, as_dna),
+                    (RNAAlphabet{N}, DNAAlphabet{N}, as_dna, as_rna),
+                ]
+            # Long enough to span multiple words
+            source = LongSequence{A}(randseq(DNAAlphabet{2}(), 70))
+            for (seq, T) in [
+                    (copy(source), LongSequence),
+                    (view(copy(source), 4:68), LongSubSeq),
+                    (ResizableSeq(source), LongSubSeq),
+                    (LongSequence{A}(), LongSequence),
+                    (view(copy(source), 4:3), LongSubSeq),
+                ]
+                @test to_a(seq) === seq
+                converted = @inferred to_b(seq)
+                @test converted isa T{B}
+                @test converted == LongSequence{B}(seq)
+                @test String(converted) == String(LongSequence{B}(seq))
+
+                # Changes are visible in both directions
+                isempty(seq) && continue
+                reverse!(converted)
+                @test seq == converted
+                seq[2] = complement(seq[2])
+                @test seq == converted
+            end
+        end
+        simple = SimpleSeq("UA")
+        @test as_rna(simple) === simple
+        @test_throws MethodError as_rna(aa"KL")
+        @test_throws MethodError as_dna(aa"KL")
+    end
+
     @testset "Transformations" begin
         # Reverse!
         str = "SKVANNSFDGRKIQAWPSRQ"

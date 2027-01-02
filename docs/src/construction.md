@@ -116,6 +116,16 @@ TATATATATATATATATATA
 
 ```
 
+The result has the type of the first sequence, but uses 4 bits per symbol if any of the
+sequences do:
+
+```@docs
+*(::BioSequences.BioSequence, ::BioSequences.BioSequence...)
+```
+
+DNA and RNA sequences cannot be concatenated with each other, since it is unclear which of
+the two the result should be. Use [`as_dna`](@ref) or [`as_rna`](@ref) to choose.
+
 Sequence views (`LongSubSeq`s) are special in that they do not own their own data,
 and must be constructed from a `LongSequence`, a `ResizableSeq` or another `LongSubSeq`:
 
@@ -176,6 +186,16 @@ When doing so, `DNA_T` is converted to `RNA_U` and vice versa.
 julia> LongRNA{2}(dna"TAGCTAGG")
 8nt RNA Sequence:
 UAGCUAGG
+```
+
+### Converting between DNA and RNA without copying
+
+`as_dna` and `as_rna` convert between DNA and RNA in constant time. The result shares the
+storage of the original sequence, so changes to one affect the other:
+
+```@docs
+as_dna
+as_rna
 ```
 
 ## String literals

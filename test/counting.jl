@@ -56,6 +56,9 @@ end
 all_nucs = append!(copy(bio_seqs), long_nucs, sub_nucs)
 all_seqs = append!(BioSequence[], all_nucs, long_aa)
 
+const TU_PAIRS = ((DNA_T, RNA_U), (RNA_U, DNA_T))
+same_kind(a, b) = (a isa AminoAcid) == (b isa AminoAcid)
+
 @testset failfast = true "Counting" begin
     # GC content
     for i in all_nucs
@@ -84,8 +87,11 @@ all_seqs = append!(BioSequence[], all_nucs, long_aa)
         else
             view(b, 1:length(a))
         end
-        @test mismatches(a, b) == sum(splat(!=), zip(a, b); init = 0)
-        @test matches(a, b) == sum(splat(==), zip(a, b); init = 0)
+        # T and U are considered equal
+        n_equal = sum(Char(x) == Char(y) || (x, y) in TU_PAIRS for (x, y) in zip(a, b) if same_kind(x, y); init = 0)
+        @test mismatches(a, b) == length(a) - n_equal
+        @test matches(a, b) == n_equal
+        @test mismatches(b, a) == length(a) - n_equal
     end
 
     # Gaps
@@ -109,10 +115,30 @@ all_seqs = append!(BioSequence[], all_nucs, long_aa)
             @test count(==(symbol), seq) == sum(i == symbol for i in seq; init = 0)
         end
     end
-    @test_throws EncodeError count(==(DNA_A), rna"UAG")
-    @test_throws EncodeError count(==(DNA_M), LongDNA{2}(dna"TAG"))
-    @test_throws EncodeError count(==(AA_C), dna"TAG")
-    @test_throws EncodeError count(==(RNA_U), dna"TAG")
+    # Symbols not in the alphabet
+    for (symbol, seq) in [
+            (DNA_A, rna"UAG"), (DNA_M, LongDNA{2}(dna"TAG")), (AA_C, dna"TAG"),
+            (RNA_U, dna"TAG"), (RNA_N, SimpleSeq("UAG")), (DNA_A, SimpleSeq("UAG")),
+        ]
+        @test count(==(symbol), seq) == count(isequal(symbol), seq) == 0
+    end
+end
+
+@testset "Mismatches between DNA and RNA" begin
+    @test mismatches(dna"TAG", rna"UAG") == 0
+    @test matches(dna"TAG", rna"UAG") == 3
+    @test mismatches(SimpleSeq("UAG"), dna"TAN") == 1
+    types = (LongDNA{2}, LongDNA{4}, LongRNA{2}, LongRNA{4})
+    for len in (0, 1, 15, 16, 17, 31, 32, 33, 63, 64, 65, 200), S in types, T in types
+        x, y = randdnaseq(len + 3), randdnaseq(len + 3)
+        for (i, j) in ((1, 1), (1, 3), (4, 2))
+            a, b = view(S(x), i:(i + len - 1)), view(T(y), j:(j + len - 1))
+            expected = sum(x[i + k] != y[j + k] for k in 0:(len - 1); init = 0)
+            @test mismatches(a, b) == expected
+            @test mismatches(a, copy(b)) == expected
+        end
+        @test mismatches(S(x), T(x)) == 0
+    end
 end
 
 struct CustomCountSeq <: BioSequence{DNAAlphabet{2}} end

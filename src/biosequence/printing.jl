@@ -97,37 +97,27 @@ function _print(buffer::SimpleBuffer, seq::BioSequence, width::Integer, ::AsciiA
     return nothing
 end
 
-Base.show(io::IO, seq::BioSequence) = showcompact(io, seq)
+Base.show(io::IO, seq::BioSequence) = show_symbols(io, seq)
 
 function Base.show(io::IO, ::MIME"text/plain", seq::BioSequence)
     println(io, summary(seq), ':')
-    return showcompact(io, seq)
+    return show_symbols(io, seq)
 end
 
-function showcompact(io::IO, seq::BioSequence)
-    # don't show more than this many characters
-    # to avoid filling the screen with junk
-    return if isempty(seq)
-        print(io, "< EMPTY SEQUENCE >")
-    else
-        width = displaysize()[2]
-        if length(seq) > width
-            half = div(width, 2)
-            for i in 1:(half - 1)
-                print(io, seq[i])
-            end
-            print(io, '…')
-            for i in (lastindex(seq) - half + 2):lastindex(seq)
-                print(io, seq[i])
-            end
-        else
-            print(io, seq)
-        end
+# Only truncate to the width of the display if `io` asks for limited output, like the REPL does
+function show_symbols(io::IO, seq::BioSequence)
+    isempty(seq) && return print(io, "< EMPTY SEQUENCE >")
+    width = displaysize(io)[2]
+    if !get(io, :limit, false)::Bool || length(seq) <= width
+        return print(io, seq)
     end
-end
-
-function string_compact(seq::BioSequence)
-    buf = IOBuffer()
-    showcompact(buf, seq)
-    return String(take!(buf))
+    half = div(width, 2)
+    for i in 1:(half - 1)
+        print(io, seq[i])
+    end
+    print(io, '…')
+    for i in (lastindex(seq) - half + 2):lastindex(seq)
+        print(io, seq[i])
+    end
+    return nothing
 end

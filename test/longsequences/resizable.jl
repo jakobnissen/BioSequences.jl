@@ -35,7 +35,7 @@
     res[19] = DNA_A
     @test sub == before
     @test_throws ArgumentError resize!(res, 1 << 58)
-    @test isempty(resize!(res, 0, true))
+    @test isempty(resize!(res, 0))
 
     x = copy(fixed)
     copyto!(view(x, 21:100), view(x, 2:81))
@@ -69,9 +69,8 @@ end
         append!(seq, seq)
         append!(ref, copy(ref))
         @test collect(seq) == ref
-        resize!(seq, length(seq), true)
+        @test sizehint!(seq, length(seq)) === seq
         @test collect(seq) == ref
-        @test BioSequences.offset(seq) == 0
     end
 end
 
@@ -114,7 +113,47 @@ end
         @test allocations < 100
         @test count(==(AA_K), r) == count(grow, 1:20_000)
         @test length(parent(r.data)) < 1.5 * 20_000 / 8
-        resize!(r, length(r), true)
-        @test length(parent(r.data)) == 20_000 / 8
+        resize!(r, 10_000)
+        sizehint!(r, length(r))
+        @test length(parent(r.data)) == 10_000 / 8
     end
+end
+
+@testset "sizehint!" begin
+    for A in (DNAAlphabet{2}, DNAAlphabet{4}, AminoAcidAlphabet), first in (false, true)
+        x = LongSequence{A}("ACG")[1]
+        for len in (0, 1, 7, 8, 100), popped in (0, 1, 5), n in (0, 50, 1000), shrink in (false, true)
+            seq = ResizableSeq{A}("ACG"^(len + popped))
+            for _ in 1:popped
+                popfirst!(seq)
+            end
+            resize!(seq, len)
+            ref = collect(seq)
+            capacity = length(parent(seq.data))
+            @test sizehint!(seq, n; first, shrink) === seq
+            @test collect(seq) == ref
+            mem = parent(seq.data)
+            shrink || @test length(mem) >= capacity
+            # Hinting again has no effect
+            sizehint!(seq, n; first, shrink)
+            @test parent(seq.data) === mem
+            # The hinted capacity is available without reallocating
+            for _ in 1:(n - len)
+                first ? pushfirst!(seq, x) : push!(seq, x)
+                first ? pushfirst!(ref, x) : push!(ref, x)
+            end
+            @test parent(seq.data) === mem
+            @test collect(seq) == ref
+        end
+    end
+
+    seq = ResizableSeq(dna"ACGT"^1000)
+    resize!(seq, 20)
+    sizehint!(seq, 20; shrink = false)
+    @test length(parent(seq.data)) >= 250
+    sizehint!(seq, 0)
+    @test length(parent(seq.data)) == 2
+    @test seq == dna"ACGT"^5
+    @test_throws ArgumentError sizehint!(seq, 1 << 58)
+    @test !applicable(sizehint!, dna"A", 5)
 end

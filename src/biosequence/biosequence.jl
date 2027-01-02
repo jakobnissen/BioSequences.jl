@@ -65,8 +65,8 @@ Must implement:
 * `owning_type(::Type{T})`. See [`owning_type`](@ref).
 
 ## Functions returning new sequences
-Functions such as `x[1:3]`, `reverse(x)` and `x * y` return an `owning_type(x)`. Their
-default methods need the constructor `T(undef, ::Int)` and throw for types without it.
+Functions such as `x[1:3]`, `reverse(x)` and `x * y` return an `owning_type(x)`, except that
+`x * y` may use more bits per symbol for the sequence types in this package. Their default methods need the constructor `T(undef, ::Int)` and throw for types without it.
 Such types can implement the individual functions instead.
 `x[:]` forwards to indexing with a range. To customize both, implement
 `getindex(::T, ::AbstractUnitRange{<:Integer})`.
@@ -265,11 +265,57 @@ Base.join(::Type{T}, it) where {T <: BioSequence} = join(T, collect(it)::Abstrac
 Base.repeat(chunk::BioSequence, n::Integer) = join(owning_type(chunk), (chunk for _ in 1:n))
 Base.:^(x::BioSequence, n::Integer) = repeat(x, n)
 
-# Concatenation and Base.repeat operators
+"""
+    *(seq::BioSequence, seqs::BioSequence...)
+
+Concatenate the sequences to a new sequence with the [`owning_type`](@ref) of the first.
+If a later sequence is DNA or RNA with more bits per symbol than a first sequence
+of type `LongSequence`, `LongSubSeq` or `ResizableSeq`, the result uses that number of bits,
+such that it can contain the symbols of all the sequences.
+
+Throw an `ArgumentError` when mixing DNA and RNA sequences. Convert them to the same kind
+first with [`as_dna`](@ref) or [`as_rna`](@ref).
+
+# Examples
+```jldoctest
+julia> seq = LongDNA{2}("TAG") * dna"NNN"
+6nt DNA Sequence:
+TAGNNN
+
+julia> typeof(seq)
+LongDNA{4} (alias for LongSequence{DNAAlphabet{4}})
+```
+"""
 function Base.:*(fst::BioSequence, rest::BioSequence...)
-    T = owning_type(fst)
+    A = joined_alphabet(Alphabet(fst), map(Alphabet, rest)...)
+    T = with_alphabet(owning_type(fst), A)
     return join(T, (fst, rest...))
 end
+
+# The alphabet of the concatenation of sequences with the given alphabets.
+joined_alphabet(A::Alphabet) = A
+joined_alphabet(A::Alphabet, B::Alphabet, rest::Alphabet...) = joined_alphabet(joined_alphabet(A, B), rest...)
+
+function joined_alphabet(A::Alphabet, B::Alphabet)
+    P = promote_type(typeof(A), typeof(B))
+    # If there is no promotion rule, P is an abstract type
+    return isconcretetype(P) ? P() : A
+end
+
+# It is ambiguous whether the result should be DNA or RNA
+joined_alphabet(::DNAAlphabet, ::RNAAlphabet) = throw_mixed_nucleotides()
+joined_alphabet(::RNAAlphabet, ::DNAAlphabet) = throw_mixed_nucleotides()
+
+@noinline function throw_mixed_nucleotides()
+    throw(
+        ArgumentError(
+            "cannot concatenate DNA and RNA sequences, convert them to the same kind first with `as_dna` or `as_rna`"
+        )
+    )
+end
+
+# Change the alphabet of an owning sequence type. Types where this is not possible keep theirs.
+with_alphabet(::Type{T}, ::Alphabet) where {T <: BioSequence} = T
 
 """
     extract_encoded_element(::BioSequence{A}, i::Integer)::UInt

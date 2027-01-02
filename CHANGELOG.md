@@ -81,6 +81,20 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
   `count(splat(f), zip(a, b))`.
 * `matches` and `mismatches` now throw a `DimensionMismatch` if the sequences have
   different lengths.
+* `matches` and `mismatches` now treat DNA and RNA as interchangeable, in agreement with `==`.
+  For example, `mismatches(dna"TAG", rna"UAG")` is now 0.
+* `count(==(symbol), seq)` now returns 0 if `symbol` is not in the alphabet of `seq`, instead
+  of throwing an `EncodeError`.
+* Concatenating 2-bit and 4-bit nucleotide sequences with `*` now gives a 4-bit sequence, no
+  matter their order. For example, `LongDNA{2}("A") * dna"N"` no longer throws.
+* Concatenating DNA and RNA sequences with `*` now throws an `ArgumentError`, instead of
+  using the type of the first sequence. Convert the sequences to the same kind first.
+* Add `as_dna` and `as_rna`, which convert between DNA and RNA sequences in constant time,
+  by sharing the storage of the original sequence.
+* Remove the `force` argument of `resize!`. Use the new `sizehint!(seq, length(seq))` to free
+  unused memory. `sizehint!` can also reserve capacity at either end of a `ResizableSeq`.
+* `show` and `repr` of a sequence now only truncate it if the `:limit` property of the `IO` is
+  set, like in the REPL.
 * Require Julia 1.14 or later.
 
 ## [3.5.0]

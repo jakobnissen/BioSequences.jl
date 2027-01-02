@@ -232,6 +232,36 @@ end
     end
 end
 
+@testset "Concatenation of different alphabets" begin
+    d2, d4, r2, r4 = LongDNA{2}("TA"), dna"TN", LongRNA{2}("UA"), rna"UN"
+    for (seqs, T, expected) in [
+            ((d2, d4), LongDNA{4}, "TATN"),
+            ((d4, d2), LongDNA{4}, "TNTA"),
+            ((d2, d2), LongDNA{2}, "TATA"),
+            ((r2, r4), LongRNA{4}, "UAUN"),
+            ((d2, as_dna(r4)), LongDNA{4}, "TATN"),
+            ((r2, as_rna(d2), as_rna(d4), r2), LongRNA{4}, "UAUAUNUA"),
+            ((view(d2, 1:1), d4), LongDNA{4}, "TTN"),
+            ((ResizableSeq(d2), d4), ResizableSeq{DNAAlphabet{4}}, "TATN"),
+            ((d2, ResizableSeq(d4)), LongDNA{4}, "TATN"),
+        ]
+        seq = @inferred *(seqs...)
+        @test seq isa T
+        @test String(seq) == expected
+    end
+    @test_throws Exception dna"TAG" * aa"K"
+
+    # Mixing DNA and RNA is ambiguous, also if the sequences are empty
+    for seqs in [(d2, r2), (d2, r4), (r2, d4), (d2, d4, r2), (view(d2, 1:1), r2), (dna"", rna"")]
+        @test_throws(ArgumentError, *(seqs...))
+    end
+    @test_throws ArgumentError (SimpleSeq("UA") * dna"G")
+
+    # Other sequence types keep their alphabet
+    @test SimpleSeq("UA") * rna"G" isa SimpleSeq
+    @test_throws Exception SimpleSeq("UA") * rna"N"
+end
+
 @testset "Repetition" begin
     function test_repetition(A, chunk)
         start = rand(1:length(chunk))

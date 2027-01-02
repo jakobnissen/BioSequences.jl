@@ -37,4 +37,12 @@ end
 
     show(buf, dna"ATCG")
     @test String(take!(buf)) == "ATCG"
+
+    # Only truncate if the IO is limited
+    seq = dna"ACGT"^5000
+    @test repr(seq) == String(seq)
+    @test repr("text/plain", seq) == "20000nt DNA Sequence:\n" * String(seq)
+    context = :limit => true, :displaysize => (24, 10)
+    @test sprint(show, seq; context = IOContext(buf, context...)) == "ACGT…ACGT"
+    @test sprint(show, dna"ACGTACGTAC"; context = IOContext(buf, context...)) == "ACGTACGTAC"
 end

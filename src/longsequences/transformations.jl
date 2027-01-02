@@ -10,10 +10,16 @@ end
 # split them between both ends. Otherwise, alternating between the ends would
 # reallocate every time, since each allocation would lack room at the other end.
 # The old Memory stays alive as long as any outstanding view references it.
-function reallocate!(seq::ResizableSeq{A}, len::Int, front::Int, force::Bool) where {A}
+function reallocate!(seq::ResizableSeq{A}, len::Int, front::Int) where {A}
     words = seq_data_len(A, len)
-    mem = Memory{UInt64}(undef, force ? words : overallocation(words))
-    front_spare = iszero(front) ? 0 : div(length(mem) - words, 2)
+    n_words = overallocation(words)
+    front_spare = iszero(front) ? 0 : div(n_words - words, 2)
+    return reallocate!(seq, len, front, n_words, front_spare)
+end
+
+# As above, but allocate exactly `n_words` words, and leave the first `front_spare` unused.
+function reallocate!(seq::ResizableSeq{A}, len::Int, front::Int, n_words::Int, front_spare::Int) where {A}
+    mem = Memory{UInt64}(undef, n_words)
     data = iszero(front_spare) ? RefVector(mem) : RefVector(memoryref(mem, front_spare + 1))
     tmp = new_resizableseq(A, data, pack_length(len, 0))
     n = min(length(seq), len)
@@ -24,19 +30,64 @@ function reallocate!(seq::ResizableSeq{A}, len::Int, front::Int, force::Bool) wh
 end
 
 """
-    resize!(seq::ResizableSeq, len, force=false)
+    resize!(seq::ResizableSeq, len)
 
-Change the length of `seq`, retaining capacity unless `force` is true.
+Change the length of `seq`. This never reduces the capacity, which
+[`sizehint!`](@ref sizehint!(::ResizableSeq, ::Integer)) can do.
 Initialize newly added positions before reading them.
 """
-function Base.resize!(seq::ResizableSeq, len::Integer, force::Bool = false)
+function Base.resize!(seq::ResizableSeq, len::Integer)
     packed = pack_length(len, offset(seq))
     capacity = length(seq.data) * symbols_per_data_element(seq)
-    if force || len > capacity - div(offset(seq), bits_per_symbol(seq))
-        return reallocate!(seq, Int(len), 0, force)
+    if len > capacity - div(offset(seq), bits_per_symbol(seq))
+        return reallocate!(seq, Int(len), 0)
     end
     seq.len_offset = packed
     return seq
+end
+
+"""
+    sizehint!(seq::ResizableSeq, n; first::Bool=false, shrink::Bool=true)
+
+Suggest that `seq` reserve capacity for a total of at least `n` symbols, without changing its
+length or content. Then, growing to a length of `n` does not need to reallocate.
+
+If `first` is true, reserve the additional capacity at the start of the sequence, for
+`pushfirst!` and `prepend!`, instead of at the end. If `shrink` is true, the capacity may also
+be reduced. Small reductions are ignored. To free unused memory, use
+`sizehint!(seq, length(seq))`.
+
+# Examples
+```jldoctest
+julia> seq = ResizableSeq(dna"TAG");
+
+julia> sizehint!(seq, 1000)
+3nt DNA Sequence:
+TAG
+```
+"""
+function Base.sizehint!(seq::ResizableSeq{A}, n::Integer; first::Bool = false, shrink::Bool = true) where {A}
+    len = length(seq)
+    pack_length(max(n, len), 0) # throws if too long
+    extra = max(Int(n), len) - len
+    per_word = symbols_per_data_element(seq)
+
+    # Number of unused symbols before and after the sequence in the current allocation
+    capacity = length(parent(seq.data))
+    unused_front = (only(parentindices(seq.data)).start - 1) * per_word + div(offset(seq), bits_per_symbol(seq))
+    unused = first ? unused_front : capacity * per_word - unused_front - len
+
+    # After reallocating, the sequence begins at a word boundary, so spare symbols in the
+    # front are in separate words. Then, the sequence must have a word to begin in.
+    front_words = first ? cld(extra, per_word) : 0
+    words = first ? max(1, seq_data_len(A, len)) + front_words : seq_data_len(A, len + extra)
+
+    # Like Base, only shrink if it frees more than 1/8 of the memory
+    can_shrink = shrink && capacity - words > div(capacity, 8)
+    extra <= unused && !can_shrink && return seq
+    # Put any memory that we may not free at the same end as the requested capacity
+    spare = shrink ? 0 : max(0, capacity - words)
+    return reallocate!(seq, len, 0, words + spare, first ? front_words + spare : 0)
 end
 
 function grow_front!(seq::ResizableSeq, n::Int)
@@ -47,7 +98,7 @@ function grow_front!(seq::ResizableSeq, n::Int)
     words, symbols = fldmod(div(offset(seq), bps) - n, symbols_per_data_element(seq))
     off = symbols * bps
     start = first(only(parentindices(seq.data))) + words
-    start < 1 && return reallocate!(seq, len, n, false)
+    start < 1 && return reallocate!(seq, len, n)
     packed = pack_length(len, off)
     seq.data = RefVector(memoryref(mem, start))
     seq.len_offset = packed
