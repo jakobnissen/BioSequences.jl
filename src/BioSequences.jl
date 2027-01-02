@@ -147,7 +147,6 @@ export
     ResizableSeq,
 
     # Random
-    SamplerUniform,
     SamplerWeighted,
     randseq,
     randdnaseq,
@@ -195,6 +194,7 @@ public from_raw_words, to_raw_words
 public TwoBitNucleotideAlphabet, FourBitNucleotideAlphabet, StandardNucleotideAlphabet
 public AlphabetCode, AsciiAlphabet, UnicodeAlphabet, codetype, tryencode_ascii
 public standard_genetic_code
+public default_sampler
 public INCOMPLETE_CODON, GAP_IN_CODON, AMBIGUOUS_TRANSLATION
 
 using MemoryViews: MemoryView, MutableMemoryView, RefVector

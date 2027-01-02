@@ -7,39 +7,43 @@
 ### This file is a part of BioJulia.
 ### License is MIT: https://github.com/BioJulia/BioSequences.jl/blob/master/LICENSE.md
 
-import Random: Sampler, rand!, default_rng
+import Random: Sampler, SamplerSimple, rand!, default_rng
 
-"""
-    SamplerUniform{T}
-
-Uniform sampler of type `T`. Instantiate with a collection with eltype `T` containing
-the elements to sample.
-
-# Examples
-```
-julia> sp = SamplerUniform(rna"ACGU");
-```
-"""
-struct SamplerUniform{T} <: Sampler{T}
-    elems::Vector{T}
-
-    function SamplerUniform{T}(elems) where {T}
-        elemsvector = vec(collect(T, elems))
-        if isempty(elemsvector)
-            throw(ArgumentError("elements collection must be non-empty"))
-        end
-        return new(elemsvector)
-    end
+# Sampling from a sequence, e.g. `rand(dna"ACGT")`. For a single draw, avoid copying the sequence.
+function Random.Sampler(::Type{RNG}, seq::BioSequence, n::Val{1}) where {RNG <: AbstractRNG}
+    return SamplerSimple(seq, Sampler(RNG, Base.OneTo(length(seq)), n))
 end
 
-SamplerUniform(elems) = SamplerUniform{eltype(elems)}(elems)
-Base.eltype(::Type{SamplerUniform{T}}) where {T} = T
-Base.rand(rng::AbstractRNG, sp::SamplerUniform) = rand(rng, sp.elems)
-Base.rand(sp::SamplerUniform) = rand(default_rng(), sp.elems)
+Base.rand(rng::AbstractRNG, sp::SamplerSimple{<:BioSequence}) = sp[][rand(rng, sp.data)]
 
-const DEFAULT_DNA_SAMPLER = SamplerUniform(dna"ACGT")
-const DEFAULT_RNA_SAMPLER = SamplerUniform(rna"ACGU")
-const DEFAULT_AA_SAMPLER = SamplerUniform(aa"ACDEFGHIKLMNPQRSTVWY")
+# For repeated draws, the copy avoids decoding every drawn symbol, and allows filling a
+# sequence with symbols drawn from itself.
+function Random.Sampler(::Type{RNG}, seq::BioSequence, n::Val{Inf}) where {RNG <: AbstractRNG}
+    return Sampler(RNG, collect(seq), n)
+end
+
+"""
+    default_sampler(A::Alphabet)
+
+Get the distribution that [`randseq`](@ref) and `Random.rand!` draw symbols from, when filling
+a sequence with the alphabet `A` and no distribution is given.
+
+The result can be anything that `rand(rng, x)` can draw symbols of `A` from, such as a tuple
+of symbols or a [`SamplerWeighted`](@ref). The default is `symbols(A)`, i.e. uniform across all
+symbols. Custom alphabets may add a method to use another distribution.
+
+# Examples
+```jldoctest
+julia> BioSequences.default_sampler(DNAAlphabet{4}())
+(DNA_A, DNA_C, DNA_G, DNA_T)
+```
+"""
+default_sampler(A::Alphabet) = symbols(A)
+default_sampler(::DNAAlphabet) = symbols(DNAAlphabet{2}())
+default_sampler(::RNAAlphabet) = symbols(RNAAlphabet{2}())
+
+const STANDARD_AMINO_ACIDS = Tuple(aa"ACDEFGHIKLMNPQRSTVWY")
+default_sampler(::AminoAcidAlphabet) = STANDARD_AMINO_ACIDS
 
 """
     SamplerWeighted{T}
@@ -91,9 +95,9 @@ Base.rand(sp::SamplerWeighted) = rand(default_rng(), sp)
 ###################### Generic longsequence methods ############################
 # If no RNG is passed, use the global one
 Random.rand!(seq::SeqOrView) = rand!(default_rng(), seq)
-Random.rand!(seq::SeqOrView, sp::Sampler) = rand!(default_rng(), seq, sp)
+Random.rand!(seq::SeqOrView, x) = rand!(default_rng(), seq, x)
 randseq(A::Alphabet, len::Integer) = randseq(default_rng(), A, len)
-randseq(A::Alphabet, sp::Sampler, len::Integer) = randseq(default_rng(), A, sp, len)
+randseq(A::Alphabet, x, len::Integer) = randseq(default_rng(), A, x, len)
 randdnaseq(len::Integer) = randdnaseq(default_rng(), len)
 randrnaseq(len::Integer) = randrnaseq(default_rng(), len)
 randaaseq(len::Integer) = randaaseq(default_rng(), len)
@@ -108,8 +112,8 @@ For RNA and DNA alphabets, the default distribution is uniform across A, C, G,
 and T/U.
 For AminoAcidAlphabet, it is uniform across the 20 standard amino acids.
 For a user-defined alphabet `A`, the default is uniform across all elements of
-`symbols(A)`. To customize this distribution, specialize
-`Random.rand!(rng::AbstractRNG, seq::LongSequence{A})`.
+`symbols(A)`. To customize this distribution, add a method to
+[`BioSequences.default_sampler`](@ref).
 
 # Examples
 ```
@@ -123,13 +127,20 @@ function randseq(rng::AbstractRNG, A::Alphabet, len::Integer)
 end
 
 """
-    randseq([rng::AbstractRNG], A::Alphabet, sp::Sampler, len::Integer)
+    randseq([rng::AbstractRNG], A::Alphabet, x, len::Integer)
 
-Generate a LongSequence{A} of length `len` with elements drawn from
-the given sampler.
+Generate a `LongSequence{A}` of length `len` with elements drawn from `x`.
+
+`x` can be anything that `rand(rng, x)` can draw elements from. Use a collection, such as
+a vector or a sequence, to draw uniformly from its elements, or a [`SamplerWeighted`](@ref)
+to give each element its own probability.
 
 # Examples
 ```
+julia> seq = randseq(DNAAlphabet{2}(), dna"AT", 10)
+10nt DNA Sequence:
+AATTTATTTA
+
 # Generate length-50 RNA with 4% chance of N, 24% for A, C, G, or U
 julia> sp = SamplerWeighted(rna"ACGUN", fill(0.24, 4))
 julia> seq = randseq(RNAAlphabet{4}(), sp, 50)
@@ -137,29 +148,29 @@ julia> seq = randseq(RNAAlphabet{4}(), sp, 50)
 CUNGGGCCCGGGNAAACGUGGUACACCCUGUUAAUAUCAACNNGCGCUNU
 ```
 """
-function randseq(rng::AbstractRNG, A::Alphabet, sp::Sampler, len::Integer)
-    return rand!(rng, LongSequence{typeof(A)}(undef, len), sp)
+function randseq(rng::AbstractRNG, A::Alphabet, x, len::Integer)
+    return rand!(rng, LongSequence{typeof(A)}(undef, len), x)
 end
 
 function Random.rand!(rng::AbstractRNG, seq::LongSequence{A}) where {A}
-    if iscomplete(A())
-        # Every bit pattern encodes a valid symbol.
+    x = default_sampler(A())
+    if iscomplete(A()) && x === symbols(A())
+        # Every bit pattern encodes a valid symbol, and all symbols are equally likely.
         rand!(rng, seq.data)
         return seq
     end
-    return rand!(rng, seq, SamplerUniform{eltype(A())}(symbols(A())))
+    return rand!(rng, seq, x)
 end
 
 # Draw individual symbols for offset sequences to preserve neighboring bits.
 function Random.rand!(rng::AbstractRNG, seq::OffsetSeq)
-    return rand!(rng, seq, SamplerUniform(symbols(Alphabet(seq))))
+    return rand!(rng, seq, default_sampler(Alphabet(seq)))
 end
 
-Random.rand!(rng::AbstractRNG, seq::OffsetSeq{AminoAcidAlphabet}) = rand!(rng, seq, DEFAULT_AA_SAMPLER)
-Random.rand!(rng::AbstractRNG, seq::OffsetSeq{<:DNAAlphabet}) = rand!(rng, seq, DEFAULT_DNA_SAMPLER)
-Random.rand!(rng::AbstractRNG, seq::OffsetSeq{<:RNAAlphabet}) = rand!(rng, seq, DEFAULT_RNA_SAMPLER)
-
 ####################### Implementations #######################################
+
+# As in Random, create the sampler once, then draw from it
+Random.rand!(rng::AbstractRNG, seq::SeqOrView, x) = rand!(rng, seq, Sampler(rng, x))
 
 # If given a sampler explicitly, just draw from that
 function Random.rand!(rng::AbstractRNG, seq::SeqOrView, sp::Sampler)
@@ -188,8 +199,6 @@ function Random.rand!(rng::AbstractRNG, seq::LongSequence{<:FourBitNucleotideAlp
     end
     return seq
 end
-
-Random.rand!(rng::AbstractRNG, seq::LongAA) = rand!(rng, seq, DEFAULT_AA_SAMPLER)
 
 ############################ Aliases for convenience ########################
 """

@@ -4,6 +4,7 @@
 
 global SEED = 0 # Do not change this
 struct MyAlphabet <: Alphabet end
+struct CompleteAlphabet <: Alphabet end
 
 struct FixedDrawRNG <: AbstractRNG
     draw::Float64
@@ -27,36 +28,23 @@ Random.rand(rng::FixedDrawRNG) = rng.draw
         @test length(seq) == len
     end
 
-    @testset "SamplerUniform" begin
-        # Cannot instantiate with empty collection
-        @test_throws ArgumentError sampler = SamplerUniform{DNA}(DNA[])
+    @testset "Sampling from sequences" begin
+        for seq in (dna"ACGW", rna"ACGW", aa"ACGW", LongDNA{2}("ACG"), view(dna"TTACGTT", 3:5), ResizableSeq(dna"ACG"))
+            symbols = collect(seq)
+            drawn = rand(StableRNG(SEED), seq, 1000)
+            @test drawn isa Vector{eltype(seq)}
+            @test drawn == rand(StableRNG(SEED), symbols, 1000)
+            @test Set(drawn) == Set(symbols)
 
-        # DNA sampler with DNA array
-        sampler = SamplerUniform{DNA}([DNA_A, DNA_C, DNA_G, DNA_W])
-        firstten = DNA[DNA_C, DNA_W, DNA_G, DNA_C, DNA_C, DNA_C, DNA_C, DNA_A, DNA_A, DNA_A]
-        test_sampler(sampler, SEED, sampler.elems, firstten, DNA)
-        # Now RNA sampler from DNA array
-        sampler = SamplerUniform{RNA}([DNA_A, DNA_C, DNA_G, DNA_W])
-        firstten = RNA[RNA_C, RNA_W, RNA_G, RNA_C, RNA_C, RNA_C, RNA_C, RNA_A, RNA_A, RNA_A]
-        test_sampler(sampler, SEED, sampler.elems, firstten, RNA)
+            # Single draws do not copy the sequence, but must give the same symbols
+            rng = StableRNG(SEED)
+            @test [rand(rng, seq) for i in 1:1000] == drawn
+            @test rand(seq) in symbols
+        end
 
-        # Cannot make AA sampler from DNA
-        @test_throws MethodError s = SamplerUniform{AminoAcid}([DNA_A, DNA_C, DNA_G, DNA_W])
-
-        # Automatically infer eltype
-        sampler1 = SamplerUniform{DNA}([DNA_A, DNA_C])
-        sampler2 = SamplerUniform([DNA_A, DNA_C])
-        @test typeof(sampler2) == SamplerUniform{DNA}
-        @test eltype(sampler1) == eltype(sampler2)
-
-        # Can also infer abstract eltype
-        sampler3 = SamplerUniform([DNA_A, RNA_A])
-        @test eltype(sampler3) == typejoin(DNA, RNA)
-
-        sampler = SamplerUniform{RNA}([DNA_A, DNA_C, DNA_G, DNA_W])
-        @test typeof(rand(sampler)) == RNA
-
-    end # SamplerUniform
+        @test_throws ArgumentError rand(dna"")
+        @test_throws ArgumentError rand(dna"", 2)
+    end
 
     @testset "SamplerWeighted" begin
         # Must have one less weight than elements
@@ -105,31 +93,31 @@ Random.rand(rng::FixedDrawRNG) = rng.draw
 
     @testset "randseq Sampler" begin
         # Cannot instantiate < 0-length seq
-        @test_throws ArgumentError randseq(DNAAlphabet{2}(), SamplerUniform(dna"ACG"), -1)
-        @test_throws ArgumentError randseq(AminoAcidAlphabet(), SamplerUniform(aa"VTW"), -1)
+        @test_throws ArgumentError randseq(DNAAlphabet{2}(), dna"ACG", -1)
+        @test_throws ArgumentError randseq(AminoAcidAlphabet(), aa"VTW", -1)
         @test_throws ArgumentError randseq(RNAAlphabet{4}(), SamplerWeighted(dna"ACG", ones(2) / 3), -1)
 
         # CAN make empty sequence with mismatching alphabets
         # Or with matching alphabets
-        @test randseq(DNAAlphabet{2}(), SamplerUniform(aa"AV"), 0) == LongSequence{DNAAlphabet{2}}()
-        @test randseq(DNAAlphabet{2}(), SamplerUniform(rna"U"), 2) == LongSequence{DNAAlphabet{2}}(dna"TT")
+        @test randseq(DNAAlphabet{2}(), aa"AV", 0) == LongSequence{DNAAlphabet{2}}()
+        @test randseq(DNAAlphabet{2}(), rna"U", 2) == LongSequence{DNAAlphabet{2}}(dna"TT")
 
         # Cannot make nonzero sequence with mismatching alphabets
-        @test_throws MethodError randseq(RNAAlphabet{4}(), SamplerUniform(aa"AV"), 1)
-        @test_throws MethodError randseq(AminoAcidAlphabet(), SamplerUniform(dna"ACG"), 10)
+        @test_throws MethodError randseq(RNAAlphabet{4}(), aa"AV", 1)
+        @test_throws MethodError randseq(AminoAcidAlphabet(), dna"ACG", 10)
 
         # A few samplings
-        sampler = SamplerUniform(aa"TVVWYAEDK")
+        sampler = aa"TVVWYAEDK"
         @test randseq(StableRNG(SEED), AminoAcidAlphabet(), sampler, 10) == aa"VEVTKTTADY"
 
-        sampler = SamplerUniform(dna"TGAWYKN")
+        sampler = dna"TGAWYKN"
         @test randseq(StableRNG(SEED), DNAAlphabet{4}(), sampler, 10) == dna"GWNGGGKTTT"
 
         sampler = SamplerWeighted(rna"UGCMKYN", [0.1, 0.05, 0.2, 0.15, 0.15, 0.2])
         @test randseq(StableRNG(SEED), DNAAlphabet{4}(), sampler, 10) == dna"CTNYNTKCMT"
 
         # Casual tests to see that it can use the global RNG automatically
-        sampler = SamplerUniform(aa"TVVWYAEDK")
+        sampler = aa"TVVWYAEDK"
         seq = randseq(AminoAcidAlphabet(), sampler, 25)
         test_isseq(seq, AminoAcidAlphabet, 25)
 
@@ -137,7 +125,7 @@ Random.rand(rng::FixedDrawRNG) = rng.draw
         seq = randseq(RNAAlphabet{4}(), sampler, 25)
         test_isseq(seq, RNAAlphabet{4}, 25)
 
-        sampler = SamplerUniform(dna"AGC")
+        sampler = dna"AGC"
         seq = randseq(DNAAlphabet{2}(), sampler, 25)
         test_isseq(seq, DNAAlphabet{2}, 25)
 
@@ -146,9 +134,20 @@ Random.rand(rng::FixedDrawRNG) = rng.draw
         Random.rand!(seq)
         @test Set(seq) == Set(symbols(DNAAlphabet{2}()))
 
-        Random.rand!(seq, sampler)
+        @test Random.rand!(seq, sampler) === seq
         @test Set(seq) == Set([DNA_A, DNA_G, DNA_C])
 
+        # Any collection can be used, and gives the same symbols
+        expected = randseq(StableRNG(SEED), DNAAlphabet{4}(), dna"TGAWYKN", 100)
+        for x in (collect(dna"TGAWYKN"), Tuple(dna"TGAWYKN"), "TGAWYKN", rna"UGAWYKN")
+            @test randseq(StableRNG(SEED), DNAAlphabet{4}(), x, 100) == expected
+        end
+        @test_throws ArgumentError randseq(DNAAlphabet{4}(), DNA[], 5)
+
+        # Draw from the symbols in the sequence before it is modified
+        seq = dna"ACGTWN"^20
+        expected = rand!(StableRNG(SEED), copy(seq), collect(seq))
+        @test rand!(StableRNG(SEED), seq, seq) == expected
     end # randseq Sampler
 
     @testset "Four-bit nucleotide generation" begin
@@ -172,7 +171,7 @@ Random.rand(rng::FixedDrawRNG) = rng.draw
     end
 
     @testset "randseq" begin
-        sampler = SamplerUniform(aa"ACDEFGHIKLMNPQRSTVWY")
+        sampler = aa"ACDEFGHIKLMNPQRSTVWY"
         automatic = randseq(StableRNG(SEED), AminoAcidAlphabet(), 1000)
         manual = randseq(StableRNG(SEED), AminoAcidAlphabet(), sampler, 1000)
         @test automatic == manual
@@ -240,5 +239,30 @@ Random.rand(rng::FixedDrawRNG) = rng.draw
         @test typeof(seq) == LongSequence{MyAlphabet}
         @test length(seq) == 1000
         @test Set(seq) == Set(symbols(MyAlphabet()))
+
+        # All sequence types use the default sampler
+        BioSequences.default_sampler(::MyAlphabet) = (DNA_A, RNA_U)
+        for seq in (
+                LongSequence{MyAlphabet}(undef, 100),
+                ResizableSeq{MyAlphabet}(undef, 100),
+                view(LongSequence{MyAlphabet}(undef, 103), 3:102),
+            )
+            @test Set(rand!(seq)) == Set([DNA_A, RNA_U])
+        end
+        @test Set(randseq(MyAlphabet(), 100)) == Set([DNA_A, RNA_U])
     end # Custom Alphabet
+
+    @testset "Default sampler of a complete alphabet" begin
+        # Without a custom sampler, this alphabet could be filled with random bits
+        BioSequences.symbols(::CompleteAlphabet) = symbols(DNAAlphabet{2}())
+        BioSequences.BitsPerSymbol(::CompleteAlphabet) = BioSequences.BitsPerSymbol{2}()
+        BioSequences.tryencode(::CompleteAlphabet, x::DNA) = BioSequences.tryencode(DNAAlphabet{2}(), x)
+        BioSequences.decode(::CompleteAlphabet, x::UInt) = BioSequences.decode(DNAAlphabet{2}(), x)
+        Base.eltype(::Type{CompleteAlphabet}) = DNA
+
+        @test BioSequences.iscomplete(CompleteAlphabet())
+        @test Set(randseq(CompleteAlphabet(), 200)) == Set(dna"ACGT")
+        BioSequences.default_sampler(::CompleteAlphabet) = dna"AT"
+        @test Set(randseq(CompleteAlphabet(), 200)) == Set(dna"AT")
+    end
 end # Entire Random LongSequences testset

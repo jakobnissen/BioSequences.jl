@@ -75,6 +75,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 * Remove `majorityvote`. It has no direct replacement.
 * Remove position frequency and weight matrices: `PFM`, `PWM`, `PWMSearchQuery`, `maxscore`
   and `scoreat`. They have no direct replacement in this package.
+* Remove `SamplerUniform`. `randseq` and `rand!` now take any collection to draw uniformly
+  from, for example `randseq(DNAAlphabet{2}(), dna"AT", 10)`.
+* `rand` can now draw symbols from a sequence, for example `rand(dna"ACGT")`.
+* Add the public function `BioSequences.default_sampler`. Custom alphabets can implement it
+  to change what `randseq` and `rand!` draw from by default, for all sequence types, instead
+  of adding a method to `rand!`.
 * Remove the deprecated functions `n_ambiguous`, `n_gaps` and `n_certain`. Instead, use
   `count(isambiguous, seq)`, `count(isgap, seq)` and `count(iscertain, seq)`.
 * Remove the deprecated method `count(f, ::BioSequence, ::BioSequence)`. Instead, use
