@@ -91,6 +91,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
   using the type of the first sequence. Convert the sequences to the same kind first.
 * Add `as_dna` and `as_rna`, which convert between DNA and RNA sequences in constant time,
   by sharing the storage of the original sequence.
+* Characters which are not in the alphabet now always throw `EncodeError`. Previously, reading
+  them from e.g. a `Vector{Char}`, or writing them with e.g. `seq[1] = '!'` or `push!`, could
+  throw `InexactError`.
+* `push!` and `insert!` no longer change the sequence if the symbol cannot be encoded.
 * Remove the `force` argument of `resize!`. Use the new `sizehint!(seq, length(seq))` to free
   unused memory. `sizehint!` can also reserve capacity at either end of a `ResizableSeq`.
 * `show` and `repr` of a sequence now only truncate it if the `:limit` property of the `IO` is

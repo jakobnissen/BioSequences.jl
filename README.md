@@ -24,7 +24,7 @@ add BioSequences
 using BioSequences
 
 # Create a DNA sequence
-seq = DNASequence("ACGTACGT") # or dna"ACGTACGT"
+seq = LongDNA{4}("TAGCGA") # or dna"TAGCGA"
 println(seq)
 
 # Get the reverse complement

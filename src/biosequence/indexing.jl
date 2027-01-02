@@ -78,9 +78,7 @@ Base.getindex(x::BioSequence, ::Colon) = x[Base.OneTo(length(x))]
 ## Setindex
 Base.@propagate_inbounds function Base.setindex!(x::BioSequence, v, i::Integer)
     @boundscheck checkbounds(x, i)
-    vT = convert(eltype(typeof(x)), v)
-    data = encode(Alphabet(x), vT)
-    return encoded_setindex!(x, data, i)
+    return encoded_setindex!(x, recode_symbol(Alphabet(x), v), i)
 end
 
 """

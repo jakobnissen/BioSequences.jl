@@ -23,9 +23,10 @@ Append a biological symbol `x` to a biological sequence `seq`.
 """
 function Base.push!(seq::BioSequence, x)
     check_resizable(seq)
-    x_ = convert(eltype(seq), x)
+    # Encode first, so that seq is not modified on failure
+    code = recode_symbol(Alphabet(seq), x)
     resize!(seq, length(seq) + 1)
-    @inbounds seq[end] = x_
+    encoded_setindex!(seq, code, length(seq))
     return seq
 end
 
@@ -66,9 +67,11 @@ function Base.insert!(seq::BioSequence, i::Integer, x)
     check_resizable(seq)
     i == length(seq) + 1 && return push!(seq, x)
     checkbounds(seq, i)
+    # Encode first, so that seq is not modified on failure
+    code = recode_symbol(Alphabet(seq), x)
     resize!(seq, length(seq) + 1)
     copyto!(region(seq, (i + 1):length(seq)), region(seq, i:(length(seq) - 1)))
-    @inbounds seq[i] = x
+    encoded_setindex!(seq, code, i)
     return seq
 end
 

@@ -126,6 +126,20 @@ source_index(x::EncodedSource, i::Int) = i + x.index_offset
 # for all sources, including iterators that EncodedSource cannot index.
 @inline tryrecode_symbol(A, x) = tryencode(A, convert(eltype(typeof(A)), x))
 
+# Converting an invalid Char to a symbol throws, so avoid it when possible.
+@inline function tryrecode_symbol(A, x::Char)
+    if codetype(A) isa AsciiAlphabet
+        return isascii(x) ? tryencode_ascii(A, UInt8(x)) : nothing
+    end
+    return tryencode(A, convert(eltype(typeof(A)), x))
+end
+
+# Throwing version of tryrecode_symbol, like encode is to tryencode.
+@inline function recode_symbol(A, x)
+    code = tryrecode_symbol(A, x)
+    return isnothing(code) ? throw(EncodeError(A, x)) : code
+end
+
 # These methods define each scheme. Any kernel can fall back to them.
 @inline trycode(x::EncodedSource{GenericRecoding}, i) = tryrecode_symbol(Alphabet(x), @inbounds x.data[i])
 @inline trycode(x::EncodedSource{Copyable}, i) = extract_encoded_element(x.data, i)
@@ -139,7 +153,7 @@ end
 
 # Kernels return the index in src of the first element that cannot be encoded,
 # or nothing on success. The caller throws. Conversion to the symbol type can
-# still throw directly.
+# still throw directly, for elements other than symbols and, in ASCII alphabets, Chars.
 # Both regions are bounded and equally long. Kernels must handle overlap between
 # them, as if src was read before the first write.
 function try_copy_encoded!(dst::BioSequence{A}, src::EncodedSource{<:Any, A})::Union{Nothing, Int} where {A}

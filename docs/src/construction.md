@@ -20,12 +20,9 @@ Character vectors and biological symbol vectors remain supported.
 For `copyto!(dst, doff, s, soff, n)`, supply a valid string index for `soff`
 and a character count for `n`. For example, `copyto!(dst, 1, "πAC", 3, 2)`
 copies `AC`. Encoding errors report the index in the supplied source.
-For character vectors and generic iterables, conversion to the symbol type
-can fail before encoding. For example, `LongDNA{2}(['!'])` raises
-`InexactError` when converting `'!'` to DNA. `'N'` is a valid
-DNA symbol, so `LongDNA{2}(['N'])` reaches the encoder and raises `EncodeError`.
-The ASCII string path encodes bytes directly and reports invalid bytes with
-`EncodeError`. Either failure can leave the destination partially written.
+Characters that are not in the alphabet raise `EncodeError`, whether they come from
+a string, a character vector or another iterable. The failure can leave the destination
+partially written.
 
 ## Constructing sequences
 

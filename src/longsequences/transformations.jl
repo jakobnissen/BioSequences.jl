@@ -106,7 +106,7 @@ function grow_front!(seq::ResizableSeq, n::Int)
 end
 
 function Base.pushfirst!(seq::ResizableSeq, x)
-    code = encode(Alphabet(seq), convert(eltype(seq), x))
+    code = recode_symbol(Alphabet(seq), x)
     grow_front!(seq, 1)
     encoded_setindex!(seq, code, 1)
     return seq

@@ -112,15 +112,60 @@ end
 
 @testset "Symbol conversion and encoding errors" begin
     D = LongDNA{2}
-    # '!' cannot convert to DNA. 'N' is DNA but cannot be encoded in two bits.
-    for src in (['!'], Test.GenericString("!"))
-        @test_throws InexactError D(src)
-        @test_throws InexactError copyto!(D("A"), src)
+    # '!' and 'é' are not DNA. 'N' is DNA but cannot be encoded in two bits.
+    for c in ('!', 'é', 'N')
+        for src in (['A', c], Any['A', c], "A$c", Test.GenericString("A$c"))
+            @test_throws EncodeError D(src)
+            # "é" is two bytes, and strings are read as bytes
+            @test_throws EncodeError copyto!(D("AAA"), src)
+        end
+        @test_throws EncodeError D((i for i in "A$c"))
+        err = try
+            D(['A', c])
+        catch e
+            e
+        end
+        @test err.val === c
+        @test err.index == 2
     end
-    @test_throws InexactError D((c for c in "!"))
-    @test_throws EncodeError D(['N'])
-    @test_throws EncodeError D((c for c in "N"))
-    @test_throws EncodeError D("!")  # Direct ASCII encoding bypasses convert.
+    @test_throws EncodeError LongAA(['!'])
+    @test_throws EncodeError LongRNA{4}(['T'])
+end
+
+@testset "Chars are encoded like their symbols" begin
+    B = BioSequences
+    for A in (DNAAlphabet{2}(), DNAAlphabet{4}(), RNAAlphabet{2}(), RNAAlphabet{4}(), AminoAcidAlphabet())
+        T = eltype(typeof(A))
+        for c in Iterators.flatten(('\0':'\u17f', ['\U10ffff', reinterpret(Char, 0xff000000)]))
+            symbol = try
+                convert(T, c)
+            catch
+                nothing
+            end
+            expected = isnothing(symbol) ? nothing : B.tryencode(A, symbol)
+            @test B.tryrecode_symbol(A, c) === expected
+        end
+    end
+end
+
+@testset "Failing to write a single symbol" begin
+    for x in ('!', 'é', 'N', DNA_N, RNA_N)
+        seq = ResizableSeq(LongDNA{2}("TAG"))
+        @test_throws EncodeError seq[1] = x
+        @test_throws EncodeError seq[1:2] = [x, x]
+        @test_throws EncodeError seq[[true, false, false]] = [x]
+        @test_throws EncodeError push!(seq, x)
+        @test_throws EncodeError pushfirst!(seq, x)
+        @test_throws EncodeError insert!(seq, 2, x)
+        @test_throws EncodeError insert!(seq, 4, x)
+        @test seq == dna"TAG"
+    end
+    seq = ResizableSeq(LongDNA{2}("TAG"))
+    seq[1] = 'c'
+    push!(seq, 'A')
+    pushfirst!(seq, RNA_U)
+    insert!(seq, 2, 'G')
+    @test seq == dna"TGCAGA"
 end
 
 @testset "Recoding boundaries" begin
